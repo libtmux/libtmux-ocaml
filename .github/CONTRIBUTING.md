@@ -161,12 +161,13 @@ $ /usr/bin/time -p mise exec -- opam exec -- uv run \
 ```
 
 Check the formatting, lint and types of the Python support scripts and outer
-test drivers. [SCRIPTS.md](SCRIPTS.md) sets the policy. These run through
-`uv`, which pins the tools in `scripts/pyproject.toml`:
+test drivers on Python 3.11. The scripts project pins these tools and exempts
+only ty from its three-day release cooldown. [Script policy](SCRIPTS.md)
 
 ```console
 $ /usr/bin/time -p uv run \
     --project scripts \
+    --python 3.11 \
     --locked \
     ruff format \
     --check \
@@ -177,6 +178,7 @@ $ /usr/bin/time -p uv run \
 ```console
 $ /usr/bin/time -p uv run \
     --project scripts \
+    --python 3.11 \
     --locked \
     ruff check \
     --config scripts/pyproject.toml \
@@ -186,8 +188,10 @@ $ /usr/bin/time -p uv run \
 ```console
 $ /usr/bin/time -p uv run \
     --project scripts \
+    --python 3.11 \
     --locked \
     ty check \
+    --error-on-warning \
     --project scripts \
     scripts test
 ```
@@ -206,6 +210,7 @@ run them under `opam exec`:
 ```console
 $ LIBTMUX_API_EXPORT=1 /usr/bin/time -p mise exec -- opam exec -- uv run \
     --project scripts \
+    --python 3.11 \
     --locked \
     pytest scripts
 ```
@@ -219,6 +224,7 @@ tmux binary (`TMUX_BINARY` remains accepted as a fallback when
 $ LIBTMUX_TEST_TMUX=/path/to/tmux-3.8/bin/tmux \
     /usr/bin/time -p mise exec -- opam exec -- uv run \
     --project scripts \
+    --python 3.11 \
     --locked \
     pytest \
     -m native \

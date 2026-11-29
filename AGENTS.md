@@ -20,10 +20,10 @@ Each guide owns its subject. `CLAUDE.md` is a relative symlink to this file.
 [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) lists every command and its
 budget. Before handing off a change to a script or an outer test driver, run:
 
-- `uv run --project scripts --locked ruff format --check --config scripts/pyproject.toml scripts test`
-- `uv run --project scripts --locked ruff check --config scripts/pyproject.toml scripts test`
-- `uv run --project scripts --locked ty check --project scripts scripts test`
-- `opam exec -- uv run --project scripts --locked pytest scripts`; set
+- `uv run --project scripts --python 3.11 --locked ruff format --check --config scripts/pyproject.toml scripts test`
+- `uv run --project scripts --python 3.11 --locked ruff check --config scripts/pyproject.toml scripts test`
+- `uv run --project scripts --python 3.11 --locked ty check --project scripts --error-on-warning scripts test`
+- `opam exec -- uv run --project scripts --python 3.11 --locked pytest scripts`; set
   `LIBTMUX_API_EXPORT=1` to include the compiler-backed exporter tests and
   `LIBTMUX_TEST_TMUX` with `-m native` for the benchmark smoke tests.
 
@@ -61,3 +61,20 @@ For OCaml sources, run `opam exec -- dune build @fmt` and
   Distinguish `PASS`, `FAIL`, `PARTIAL`, and `UNVERIFIED`.
 - Bootstrap scope covers local metadata and instructions. Commits, remote
   changes, pushes, and publication require current authorization.
+
+## Python typing
+
+Give callers the most precise signature that covers supported behavior. Use
+`object` for a parameter only when every value is valid or when the function
+accepts unknown input for validation. Narrow unknown values before using them.
+Reserve `Any` for an inherently dynamic interface where Python cannot express
+the input contract. Explain the reason there and keep unchecked values out of
+the rest of the API.
+
+Before weakening a type, inspect real callers and try a precise alternative.
+A union can describe known alternatives, a protocol can name the operations a
+caller must provide, and a type parameter can preserve the relationship between
+an input and its result. Try both a supported call and a plausible misuse with
+ty. Check what downstream callers infer, whether the error is understandable,
+and whether existing valid calls still work. Never widen a type, cast a value,
+or suppress a diagnostic solely to make the checker pass.
