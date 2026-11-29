@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CI checks the Python support scripts and test drivers against Python 3.11
+  and fails on type warnings. (#47)
 - Select the test and benchmark `tmux` executable from `LIBTMUX_TEST_TMUX` when
   no positional binary path is passed, falling back to `TMUX_BINARY` and `tmux`
   on `PATH`.
