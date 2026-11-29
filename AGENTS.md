@@ -20,10 +20,10 @@ Each guide owns its subject. `CLAUDE.md` is a relative symlink to this file.
 [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) lists every command and its
 budget. Before handing off a change to a script or an outer test driver, run:
 
-- `uv run --project scripts --locked ruff format --check --config scripts/pyproject.toml scripts test`
-- `uv run --project scripts --locked ruff check --config scripts/pyproject.toml scripts test`
-- `uv run --project scripts --locked ty check --project scripts scripts test`
-- `opam exec -- uv run --project scripts --locked pytest scripts`; set
+- `uv run --project scripts --python 3.11 --locked ruff format --check --config scripts/pyproject.toml scripts test`
+- `uv run --project scripts --python 3.11 --locked ruff check --config scripts/pyproject.toml scripts test`
+- `uv run --project scripts --python 3.11 --locked ty check --project scripts --error-on-warning scripts test`
+- `opam exec -- uv run --project scripts --python 3.11 --locked pytest scripts`; set
   `LIBTMUX_API_EXPORT=1` to include the compiler-backed exporter tests and
   `LIBTMUX_TEST_TMUX` with `-m native` for the benchmark smoke tests.
 
