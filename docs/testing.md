@@ -61,13 +61,13 @@ exercise a mounted filesystem using an owned temporary directory:
 $ opam exec -- python3 test/workspace_document_test.py
 ```
 
-`ocaml/setup-ocaml` caches opam and the switch. The shared
-[build-tmux action](https://github.com/libtmux/.github/tree/30f81842b1e639ea4e25f93f1f2543504178e228/actions/build-tmux)
-builds each pinned tmux release, validates a restored binary and caches the
-installed prefix. This repository adds one probe of its own: `test/fixture_test.py`,
-the first check `native_suite.py` runs, starts the owned pidfd fixture, checks
-that the daemon reports the version the binary does and verifies teardown on
-success, failure and cancellation.
+`ocaml/setup-ocaml` caches opam and the switch.
+[`libtmux/setup-tmux`](https://github.com/libtmux/setup-tmux/tree/96c8f0d575eae62d1c3419ef919b69ecc43f3cac)
+(`v0.1.0`) installs each pinned tmux release, validates a restored binary and
+caches the installed prefix. This repository adds one probe of its own:
+`test/fixture_test.py`, the first check `native_suite.py` runs, starts the
+owned pidfd fixture, checks that the daemon reports the version the binary does
+and verifies teardown on success, failure and cancellation.
 
 The APIs and testing styles follow the primary documentation for
 [setup-ocaml](https://github.com/ocaml/setup-ocaml/tree/ff66428f72b64472e749b22e0ad4dded4b2ddca6),

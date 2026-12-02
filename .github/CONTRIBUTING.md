@@ -259,10 +259,21 @@ arguments when given, else `LIBTMUX_TEST_TMUX` (treating empty or
 whitespace-only values as unset), else `TMUX_BINARY` as a migration alias, else
 `tmux` on `PATH`. Published OCaml packages and `tmux-workspace` never read
 `LIBTMUX_TEST_TMUX`. Build 3.3a and 3.8 outside validation loops from the
-[official release archives](https://github.com/tmux/tmux/releases). CI builds
-the same releases with the shared
-[build-tmux action](https://github.com/libtmux/.github/tree/30f81842b1e639ea4e25f93f1f2543504178e228/actions/build-tmux),
-which pins each archive's SHA256.
+[official release archives](https://github.com/tmux/tmux/releases), or install
+local matrix versions (`3.0a`-`3.8`, `preview`, or git refs) with
+[libtmux/mise-tmux](https://github.com/libtmux/mise-tmux) (`v0.1.0`):
+
+```console
+$ mise plugins install tmux https://github.com/libtmux/mise-tmux
+```
+
+```console
+$ mise install tmux@3.3a tmux@3.8
+```
+
+CI installs the same releases with
+[`libtmux/setup-tmux`](https://github.com/libtmux/setup-tmux/tree/96c8f0d575eae62d1c3419ef919b69ecc43f3cac)
+(`v0.1.0`), which pins each release archive's SHA-256.
 
 Verify fixture cleanup after success, failure and cancellation, and that the
 daemon reports the version the binary does. Pass one or more release binaries
