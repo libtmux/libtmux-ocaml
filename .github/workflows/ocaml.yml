@@ -93,10 +93,11 @@ jobs:
           ocaml-compiler: ocaml-base-compiler.5.5.2
       - name: Install test dependencies
         run: opam install . --deps-only --with-test --yes
-      - uses: libtmux/.github/actions/build-tmux@30f81842b1e639ea4e25f93f1f2543504178e228
+      - uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
         id: tmux
         with:
-          ref: ${{ matrix.tmux }}
+          version: ${{ matrix.tmux }}
+          add-to-path: false
       - name: Build all targets and installation files
         run: opam exec -- dune build @all @install
       - name: Exercise the native clients
