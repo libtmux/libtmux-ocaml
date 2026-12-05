@@ -62,19 +62,20 @@ For OCaml sources, run `opam exec -- dune build @fmt` and
 - Bootstrap scope covers local metadata and instructions. Commits, remote
   changes, pushes, and publication require current authorization.
 
-## Python typing
+## OCaml typing and error handling
 
-Give callers the most precise signature that covers supported behavior. Use
-`object` for a parameter only when every value is valid or when the function
-accepts unknown input for validation. Narrow unknown values before using them.
-Reserve `Any` for an inherently dynamic interface where Python cannot express
-the input contract. Explain the reason there and keep unchecked values out of
-the rest of the API.
+Keep every public boundary governed by an explicit `.mli` signature
+(`lib/libtmux.mli`, `unix/libtmux_unix.mli`, `eio/libtmux_eio.mli`,
+`json/libtmux_json.mli`, `workspace/libtmux_workspace.mli`). Make invariants
+hold by construction with abstract `t` types, phantom or GADTs where needed,
+and closed variant types instead of stringly typed flags or open record bags.
 
-Before weakening a type, inspect real callers and try a precise alternative.
-A union can describe known alternatives, a protocol can name the operations a
-caller must provide, and a type parameter can preserve the relationship between
-an input and its result. Try both a supported call and a plausible misuse with
-ty. Check what downstream callers infer, whether the error is understandable,
-and whether existing valid calls still work. Never widen a type, cast a value,
-or suppress a diagnostic solely to make the checker pass.
+Return `('a, Error.t) result` for expected input, wire, capability, and
+transport failures (`Invalid_input`, `Malformed_data`, `Unsupported_version`,
+`Closed`), and keep backend cancellation (`Libtmux_eio`, `Libtmux_unix`)
+separate from ordinary `Error.t` values. Do not use `Obj.magic`, unchecked
+partial helpers (`List.hd`, `Option.get`), or warning suppressions such as
+`[@warning "-8"]` to silence non-exhaustive pattern matches in library code.
+Python support scripts and outer test drivers in `scripts/` and `test/` follow
+[.github/SCRIPTS.md](.github/SCRIPTS.md) and must pass
+`ty check --error-on-warning`.
