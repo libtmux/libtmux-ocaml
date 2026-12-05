@@ -3,7 +3,8 @@
 This repository implements the pure core first. Client and consumer work has
 separate acceptance gates; a passing core test does not qualify a transport.
 
-Read [AGENTS.md](../AGENTS.md) for change discipline and
+Read [AGENTS.md](../AGENTS.md) for change discipline,
+[REVIEW.md](../REVIEW.md) for architecture and review rules, and
 [WRITING.md](WRITING.md) for prose and commit conventions.
 
 ## Toolchain
@@ -119,6 +120,23 @@ $ /usr/bin/time -p mise exec -- opam exec -- dune runtest
 The suite also includes test-only `ppx_expect` diagnostics alongside typed
 Alcotest assertions. See [testing and CI](../docs/testing.md) for failure
 presentation, property cases and cached native builds.
+
+For bug fixes and behavioral changes, confirm test bite after the fix passes by
+temporarily reverting production package sources to `origin/master` (or
+`<pre_fix_head>` when fixing a defect introduced earlier in the same pull
+request) while keeping `test/` at `HEAD`, verifying `dune runtest` fails, and
+restoring `HEAD`:
+
+```console
+$ git diff --name-only --diff-filter=A origin/master..HEAD \
+    -- lib unix eio json workspace cli | \
+    while IFS= read -r path; do rm -f -- "$path"; done && \
+  git restore --source=origin/master --worktree \
+    -- lib unix eio json workspace cli && \
+  ! mise exec -- opam exec -- dune runtest && \
+  git restore --source=HEAD --worktree \
+    -- lib unix eio json workspace cli
+```
 
 Check generated field descriptors and documentation:
 
