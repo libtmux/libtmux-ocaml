@@ -4,8 +4,9 @@ This is the native OCaml libtmux library. Read [README.md](README.md),
 [dune-project](dune-project), and [libtmux.opam](libtmux.opam) before editing.
 Follow the active implementation epic and retain its remaining acceptance gates.
 
-## Policies
+## Which policy applies
 
+- Design, planning, and pull request review decisions: [REVIEW.md](REVIEW.md)
 - Setup, checks, tmux isolation, and pull requests:
   [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
 - Documentation, [examples](.github/WRITING.md#examples), comments, and commit
