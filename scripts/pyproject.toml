@@ -5,7 +5,7 @@ description = "Support scripts and outer test drivers for libtmux for OCaml"
 requires-python = ">=3.11"
 
 [dependency-groups]
-dev = ["pytest==9.2.0", "ruff==0.17.4", "ty==0.0.113"]
+dev = ["pytest==9.2.0", "ruff==0.17.6", "ty==0.0.113"]
 
 [tool.uv]
 exclude-newer = "3 days"
