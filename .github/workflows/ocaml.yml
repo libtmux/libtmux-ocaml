@@ -123,7 +123,8 @@ jobs:
       - name: Install development and formatting dependencies
         if: steps.opam-cache.outputs.cache-hit != 'true'
         run: |
-          opam install . --deps-only --with-test --with-doc ocamlformat.0.29.0 --yes
+          opam install . --deps-only --with-test --with-doc --yes
+          opam install ocamlformat.0.29.0 --yes
           mkdir -p "$HOME/.opam/.ci-bin"
           cp -f "$(command -v opam)" "$HOME/.opam/.ci-bin/opam"
           rm -rf "$HOME/.opam/download-cache" "$HOME/.opam/log"
