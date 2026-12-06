@@ -81,7 +81,7 @@ jobs:
         run: uv run --python 3.11 scripts/docs_snippets/docs_snippets.py
 
   quality:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     needs: [changes]
     if: needs.changes.result == 'success' && (github.event_name != 'pull_request' || needs.changes.outputs.ocaml == 'true')
     timeout-minutes: 20
@@ -131,7 +131,7 @@ jobs:
           cp -f "$(command -v opam)" "$HOME/.opam/.ci-bin/opam"
           rm -rf "$HOME/.opam/download-cache" "$HOME/.opam/log"
       - name: Save populated opam switch
-        if: steps.opam-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: steps.opam-cache.outputs.cache-hit != 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master'))
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -182,7 +182,7 @@ jobs:
             _build/**/*.corrected
             _build/**/_tests/**
   native:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     needs: [changes]
     if: needs.changes.result == 'success' && (github.event_name != 'pull_request' || needs.changes.outputs.ocaml == 'true')
     timeout-minutes: 20
