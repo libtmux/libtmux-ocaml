@@ -1,6 +1,10 @@
 name: docs
 
 on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       source-ref:
@@ -35,13 +39,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: docs-deploy-${{ github.repository }}
-  queue: max
-
 jobs:
   build:
-    uses: libtmux/docs/.github/workflows/port-docs.yml@6e47aa143726238d3e276161e012073c5d1b08ed
+    uses: libtmux/docs/.github/workflows/port-docs.yml@69fe3f6ed5df6b2eceb942cc9e386acdb80a9074
     with:
       port: ocaml
       tag-prefix: ''
@@ -56,13 +56,16 @@ jobs:
   publish:
     needs: build
     if: needs.build.outputs.should-publish == 'true'
+    concurrency:
+      group: docs-deploy-${{ github.repository }}
+      queue: max
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
     permissions:
       contents: read
       id-token: write
-    uses: libtmux/docs/.github/workflows/reusable-deploy.yml@6e47aa143726238d3e276161e012073c5d1b08ed
+    uses: libtmux/docs/.github/workflows/reusable-deploy.yml@69fe3f6ed5df6b2eceb942cc9e386acdb80a9074
     with:
       path-prefix: ocaml/${{ matrix.version }}
       artifact: docs-ocaml-${{ matrix.version }}

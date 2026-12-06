@@ -129,7 +129,7 @@ jobs:
           cp -f "$(command -v opam)" "$HOME/.opam/.ci-bin/opam"
           rm -rf "$HOME/.opam/download-cache" "$HOME/.opam/log"
       - name: Save populated opam switch
-        if: steps.opam-cache.outputs.cache-hit != 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master'))
+        if: steps.opam-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -145,7 +145,9 @@ jobs:
           LIBTMUX_API_EXPORT: '1'
         run: opam exec -- dune build @all @install @doc @fmt tools/api_export.exe
       - name: Run typed assertions, expectations and properties
-        run: opam exec -- dune runtest
+        env:
+          LIBTMUX_API_EXPORT: '1'
+        run: opam exec -- dune runtest --force
       - name: Export and verify public typed interfaces
         env:
           LIBTMUX_API_EXPORT: '1'
