@@ -110,3 +110,5 @@ These are correctness checks and whole-command timings, not throughput
 benchmarks. Do not derive performance comparisons from their durations.
 
 [Guide](README.md) · [API](api.md) · [Compatibility](compatibility.md)
+
+Docs-only edits skip heavy OCaml and native tmux CI jobs.
