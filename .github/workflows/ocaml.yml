@@ -108,7 +108,9 @@ jobs:
       - name: Activate cached opam switch
         if: steps.opam-cache.outputs.cache-hit == 'true'
         run: |
-          echo "$HOME/.opam/.ci-bin" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.ci-opam"
+          cp -f "$HOME/.opam/.ci-bin/opam" "$HOME/.ci-opam/opam"
+          echo "$HOME/.ci-opam" >> "$GITHUB_PATH"
           {
             echo "OPAMROOT=$HOME/.opam"
             echo "OPAMYES=1"
@@ -211,7 +213,9 @@ jobs:
       - name: Activate cached opam switch
         if: steps.opam-cache.outputs.cache-hit == 'true'
         run: |
-          echo "$HOME/.opam/.ci-bin" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.ci-opam"
+          cp -f "$HOME/.opam/.ci-bin/opam" "$HOME/.ci-opam/opam"
+          echo "$HOME/.ci-opam" >> "$GITHUB_PATH"
           {
             echo "OPAMROOT=$HOME/.opam"
             echo "OPAMYES=1"
