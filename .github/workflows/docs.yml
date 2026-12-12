@@ -41,7 +41,7 @@ concurrency:
 
 jobs:
   build:
-    uses: libtmux/docs/.github/workflows/port-docs.yml@1bad96ff18b0d6c566b4ff452952785567c55453
+    uses: libtmux/docs/.github/workflows/port-docs.yml@d4ed64dd6756bfd9c0018e674e702e38ca05a09b
     with:
       port: ocaml
       tag-prefix: ''
@@ -62,7 +62,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: libtmux/docs/.github/workflows/reusable-deploy.yml@1bad96ff18b0d6c566b4ff452952785567c55453
+    uses: libtmux/docs/.github/workflows/reusable-deploy.yml@d4ed64dd6756bfd9c0018e674e702e38ca05a09b
     with:
       path-prefix: ocaml/${{ matrix.version }}
       artifact: docs-ocaml-${{ matrix.version }}
