@@ -2,8 +2,9 @@
 
 This file adds OCaml, Dune, `odoc`, and multi-package rules to
 [`libtmux/.github/WRITING.md`][org-writing], which governs voice, plain
-CommonMark, 80-column repository wrapping, unwrapped issue and pull-request
-bodies, slop removal, and commit and pull-request format.
+CommonMark, 80-column repository wrapping, unwrapped release notes, issue,
+pull-request, and comment bodies, slop removal, and commit and pull-request
+format.
 [CONTRIBUTING.md](CONTRIBUTING.md) governs setup and validation loops.
 
 Distinguish planned, implemented, tested, and published behavior. Answer
