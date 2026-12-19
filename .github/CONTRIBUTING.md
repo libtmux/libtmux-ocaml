@@ -180,7 +180,7 @@ $ /usr/bin/time -p mise exec -- opam exec -- uv run \
 
 Check the formatting, lint and types of the Python support scripts and outer
 test drivers on Python 3.11. The scripts project pins these tools and exempts
-only ty from its three-day release cooldown. [Script policy](SCRIPTS.md)
+only ty and ruff from its three-day release cooldown. [Script policy](SCRIPTS.md)
 
 ```console
 $ /usr/bin/time -p uv run \
