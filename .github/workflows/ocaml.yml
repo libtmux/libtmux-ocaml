@@ -112,7 +112,7 @@ jobs:
             ~/.opam
             ~/.ci-opam
             _opam
-          key: opam-switch-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os.outputs.version }}-ocaml-5.5.2-${{ hashFiles('*.opam', '.tool-versions') }}-ocamlformat-0.29.0
+          key: opam-switch-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os.outputs.version }}-ocaml-5.5.2-${{ hashFiles('*.opam', '.tool-versions') }}-ocamlformat-0.30.0
       - name: Activate cached opam switch
         if: steps.opam-cache.outputs.cache-hit == 'true'
         run: |
@@ -132,7 +132,7 @@ jobs:
         if: steps.opam-cache.outputs.cache-hit != 'true'
         run: |
           opam install . --deps-only --with-test --with-doc --yes
-          opam install ocamlformat.0.29.0 --yes
+          opam install ocamlformat.0.30.0 --yes
           mkdir -p "$HOME/.ci-opam"
           cp -f "$(command -v opam)" "$HOME/.ci-opam/opam"
           rm -rf "$HOME/.opam/download-cache" "$HOME/.opam/log"
@@ -144,7 +144,7 @@ jobs:
             ~/.opam
             ~/.ci-opam
             _opam
-          key: opam-switch-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os.outputs.version }}-ocaml-5.5.2-${{ hashFiles('*.opam', '.tool-versions') }}-ocamlformat-0.29.0
+          key: opam-switch-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os.outputs.version }}-ocaml-5.5.2-${{ hashFiles('*.opam', '.tool-versions') }}-ocamlformat-0.30.0
       - name: Verify the exact toolchain
         run: uv run --python 3.11 scripts/toolchain/check_toolchain.py
       - name: Lint the authored manifests
@@ -217,7 +217,7 @@ jobs:
             ~/.opam
             ~/.ci-opam
             _opam
-          key: opam-switch-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os.outputs.version }}-ocaml-5.5.2-${{ hashFiles('*.opam', '.tool-versions') }}-ocamlformat-0.29.0
+          key: opam-switch-v2-${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os.outputs.version }}-ocaml-5.5.2-${{ hashFiles('*.opam', '.tool-versions') }}-ocamlformat-0.30.0
       - name: Activate cached opam switch
         if: steps.opam-cache.outputs.cache-hit == 'true'
         run: |

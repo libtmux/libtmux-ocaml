@@ -64,7 +64,7 @@ $ mise exec -- opam switch create \
 Install the development formatter separately from runtime dependencies:
 
 ```console
-$ mise exec -- opam install ocamlformat.0.29.0
+$ mise exec -- opam install ocamlformat.0.30.0
 ```
 
 ## Checks
