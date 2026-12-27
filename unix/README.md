@@ -13,7 +13,7 @@
 
 **libtmux-unix · blocking Linux client**
 
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/ocaml/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/ocaml/)
 
 </div>
 
@@ -21,7 +21,7 @@ Capture a tmux graph, run commands and keep their outcomes with
 [`Libtmux_unix.Client.t`][client]. Calls block the calling thread; another
 domain or thread can cancel them.
 
-[API](https://libtmux.org/en/ocaml/latest/reference/libtmux_unix/) ·
+[API](https://libtmux.org/ocaml/reference/libtmux_unix/) ·
 [Examples](#capture-once-traverse-after-closing) ·
 [Operations and recovery](../docs/control.md) ·
 [Compatibility](../docs/compatibility.md) · [Eio alternative](../eio/)
@@ -136,11 +136,11 @@ More: [operations and recovery](../docs/control.md),
 
 [Examples](../docs/showcases.md) · [Changelog](CHANGELOG.md) · [MIT](../LICENSE)
 
-[client]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-t/
-[connect]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-connect/
-[capture]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-capture/
-[close]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-close/
-[window-links]: https://libtmux.org/en/ocaml/latest/reference/libtmux-session-window_links/
-[panes]: https://libtmux.org/en/ocaml/latest/reference/libtmux-window-panes/
-[cancellation]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-cancellation-with_/
-[submit]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-submit/
+[client]: https://libtmux.org/ocaml/reference/libtmux_unix-client-t/
+[connect]: https://libtmux.org/ocaml/reference/libtmux_unix-client-connect/
+[capture]: https://libtmux.org/ocaml/reference/libtmux_unix-client-capture/
+[close]: https://libtmux.org/ocaml/reference/libtmux_unix-client-close/
+[window-links]: https://libtmux.org/ocaml/reference/libtmux-session-window_links/
+[panes]: https://libtmux.org/ocaml/reference/libtmux-window-panes/
+[cancellation]: https://libtmux.org/ocaml/reference/libtmux_unix-cancellation-with_/
+[submit]: https://libtmux.org/ocaml/reference/libtmux_unix-client-submit/

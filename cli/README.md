@@ -13,7 +13,7 @@
 
 **libtmux-workspace-cli · JSON workspace commands**
 
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/ocaml/latest/workspace/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/ocaml/workspace/)
 
 </div>
 
@@ -22,7 +22,7 @@ windows and panes with `tmux-workspace`. Built on the
 [workspace library](../workspace/), [JSON codec](../json/) and native clients.
 
 [Command guide](../docs/workspaces.md) ·
-[Workspace API](https://libtmux.org/en/ocaml/latest/workspace/reference/) ·
+[Workspace API](https://libtmux.org/ocaml/workspace/reference/) ·
 [Examples](#install-and-validate) ·
 [Configuration example](../examples/workspace/project.json) ·
 [Recovery](../docs/workspace-recovery.md) ·
@@ -123,6 +123,6 @@ same document through a complete program on a private server and verifies
 [Workspace library](../workspace/) · [JSON codec](../json/) ·
 [Changelog](CHANGELOG.md) · [MIT](../LICENSE)
 
-[json-workspace]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_json-workspace/
-[plan]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace-plan/
-[eio-workspace]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_eio-workspace/
+[json-workspace]: https://libtmux.org/ocaml/workspace/reference/libtmux_json-workspace/
+[plan]: https://libtmux.org/ocaml/workspace/reference/libtmux_workspace-plan/
+[eio-workspace]: https://libtmux.org/ocaml/workspace/reference/libtmux_eio-workspace/

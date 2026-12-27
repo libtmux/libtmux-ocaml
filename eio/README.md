@@ -13,7 +13,7 @@
 
 **libtmux-eio · concurrent Linux client**
 
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/ocaml/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/ocaml/)
 
 </div>
 
@@ -21,7 +21,7 @@ Run concurrent commands, keep their outcomes and watch future output with
 [`Libtmux_eio.Client.t`][client]. Your application owns the Eio scheduler,
 switch, process manager and clock.
 
-[API](https://libtmux.org/en/ocaml/latest/reference/libtmux_eio/) ·
+[API](https://libtmux.org/ocaml/reference/libtmux_eio/) ·
 [Examples](#subscribe-send-literal-text-await-output) ·
 [Streaming](../docs/streaming.md) ·
 [Recovery](../docs/recovery.md) · [Compatibility](../docs/compatibility.md)
@@ -159,11 +159,11 @@ More: [streaming](../docs/streaming.md). No fibers needed? Use the
 
 [Operations](../docs/control.md) · [Changelog](CHANGELOG.md) · [MIT](../LICENSE)
 
-[client]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-t/
-[subscribe]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-subscribe/
-[send-text]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-send_text/
-[wait-for-bytes]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-subscription-wait_for_bytes/
-[wait-for-text]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-wait_for_text/
-[capture]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-capture/
-[submit]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-submit/
-[await]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-await/
+[client]: https://libtmux.org/ocaml/reference/libtmux_eio-client-t/
+[subscribe]: https://libtmux.org/ocaml/reference/libtmux_eio-client-subscribe/
+[send-text]: https://libtmux.org/ocaml/reference/libtmux_eio-client-send_text/
+[wait-for-bytes]: https://libtmux.org/ocaml/reference/libtmux_eio-subscription-wait_for_bytes/
+[wait-for-text]: https://libtmux.org/ocaml/reference/libtmux_eio-client-wait_for_text/
+[capture]: https://libtmux.org/ocaml/reference/libtmux_eio-client-capture/
+[submit]: https://libtmux.org/ocaml/reference/libtmux_eio-client-submit/
+[await]: https://libtmux.org/ocaml/reference/libtmux_eio-client-await/

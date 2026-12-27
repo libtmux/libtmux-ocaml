@@ -12,7 +12,7 @@
 # libtmux for OCaml
 
 [![OCaml](https://github.com/libtmux/libtmux-ocaml/actions/workflows/ocaml.yml/badge.svg)](https://github.com/libtmux/libtmux-ocaml/actions/workflows/ocaml.yml)
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/ocaml/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/ocaml/)
 [![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/libtmux/libtmux-ocaml/blob/master/LICENSE)
 
 </div>
@@ -21,11 +21,11 @@ Drive tmux from OCaml: create [sessions][session], [windows][window] and
 [panes][pane], capture an [immutable graph][snapshot], [query it locally][query],
 and observe output through an [Eio][eio-client] or [blocking client][unix-client].
 
-[Guide](https://libtmux.org/en/ocaml/latest/) ·
-[API](https://libtmux.org/en/ocaml/latest/reference/) ·
-[Examples](https://libtmux.org/en/ocaml/latest/guides/showcases/) ·
+[Guide](https://libtmux.org/ocaml/) ·
+[API](https://libtmux.org/ocaml/reference/) ·
+[Examples](https://libtmux.org/ocaml/guides/showcases/) ·
 [Workspace CLI](cli/) ·
-[Compatibility](https://libtmux.org/en/ocaml/latest/guides/compatibility/) ·
+[Compatibility](https://libtmux.org/ocaml/guides/compatibility/) ·
 [CI](https://github.com/libtmux/libtmux-ocaml/actions/workflows/ocaml.yml)
 
 Needs OCaml 5, Linux and tmux 3.3a or newer. The model and queries use the
@@ -610,7 +610,7 @@ another. More: [streaming and cancellation](docs/streaming.md).
 [`Libtmux`][core-api] models captured sessions, window links and panes, and
 evaluates queries over them with the standard library alone.
 
-[API reference][core-api] · [Guides](https://libtmux.org/en/ocaml/latest/guides/) ·
+[API reference][core-api] · [Guides](https://libtmux.org/ocaml/guides/) ·
 [README](lib/README.md)
 
 ### [`libtmux-unix`](https://github.com/libtmux/libtmux-ocaml/tree/master/unix): the blocking Linux client
@@ -640,7 +640,7 @@ within explicit bounds.
 captured graph and journals its execution.
 
 [API reference][workspace-api] ·
-[Workspace docs](https://libtmux.org/en/ocaml/latest/workspace/) ·
+[Workspace docs](https://libtmux.org/ocaml/workspace/) ·
 [README](workspace/README.md)
 
 ### [`libtmux-workspace-cli`](https://github.com/libtmux/libtmux-ocaml/tree/master/cli): the `tmux-workspace` command
@@ -648,7 +648,7 @@ captured graph and journals its execution.
 `tmux-workspace` validates, previews and applies JSON workspaces from the
 shell.
 
-[Workspace docs](https://libtmux.org/en/ocaml/latest/workspace/) ·
+[Workspace docs](https://libtmux.org/ocaml/workspace/) ·
 [Command guide](docs/workspaces.md) · [README](cli/README.md)
 
 ## What it leaves out
@@ -681,64 +681,64 @@ shell.
 [Testing](docs/testing.md) · [Benchmarks](docs/benchmarking.md) ·
 [Contributing](.github/CONTRIBUTING.md) · [Changelog](CHANGELOG.md) ·
 [Logo assets](assets/README.md) ·
-[AI policy](https://libtmux.org/en/meta/ai-policy/)
+[AI policy](https://libtmux.org/meta/ai-policy/)
 
 Licensed under [MIT](LICENSE). Part of the [libtmux.org](https://libtmux.org/)
 family alongside Python [`libtmux`](https://github.com/tmux-python/libtmux),
 sibling [language ports](https://github.com/libtmux), and
 [`tmux`](https://github.com/tmux/tmux).
 
-[core-api]: https://libtmux.org/en/ocaml/latest/reference/libtmux/
-[unix-api]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix/
-[eio-api]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio/
-[json-api]: https://libtmux.org/en/ocaml/latest/reference/libtmux_json/
-[workspace-api]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace/
-[session]: https://libtmux.org/en/ocaml/latest/reference/libtmux-session/
-[window]: https://libtmux.org/en/ocaml/latest/reference/libtmux-window/
-[pane]: https://libtmux.org/en/ocaml/latest/reference/libtmux-pane/
-[snapshot]: https://libtmux.org/en/ocaml/latest/reference/libtmux-snapshot/
-[query]: https://libtmux.org/en/ocaml/latest/reference/libtmux-query/
-[expr]: https://libtmux.org/en/ocaml/latest/reference/libtmux-expr/
-[matching]: https://libtmux.org/en/ocaml/latest/reference/libtmux-query-matching/
-[window-index]: https://libtmux.org/en/ocaml/latest/reference/libtmux-window_link-index/
-[unix-client]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-t/
-[unix-capture]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-capture/
-[create-session]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-create_session/
-[split-pane]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-split_pane/
-[create-window]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-create_window/
-[spawn]: https://libtmux.org/en/ocaml/latest/reference/libtmux-spawn-make/
-[link-window]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-link_window/
-[plan-panes]: https://libtmux.org/en/ocaml/latest/reference/libtmux-plan-panes/
-[plan-explanation]: https://libtmux.org/en/ocaml/latest/reference/libtmux-plan-explanation/
-[plan-source-filter]: https://libtmux.org/en/ocaml/latest/reference/libtmux-plan-source_filter/
-[plan-residual]: https://libtmux.org/en/ocaml/latest/reference/libtmux-plan-residual/
-[eio-client]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-t/
-[subscribe]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-subscribe/
-[send-text]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-send_text/
-[wait-for-text]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio-client-wait_for_text/
-[unix-send-text]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-send_text/
-[unix-send-keys]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-send_keys/
-[unix-capture-text]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-capture_text/
-[unix-resize-pane]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-resize_pane/
-[unix-resize-window]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-resize_window/
-[unix-kill-pane]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-kill_pane/
-[unix-kill-window]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-kill_window/
-[unix-kill-session]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-kill_session/
-[unix-read-option]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-read_option/
-[unix-set-hook]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-set_hook/
-[unix-set-environment]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-set_environment/
-[unix-remove-environment]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-remove_environment/
-[unix-rotate-panes]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-rotate_panes/
-[unix-zoom-pane]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-zoom_pane/
-[unix-move-pane]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-move_pane/
-[unix-break-pane]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-break_pane/
-[unix-resize-control-client]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-resize_control_client_at/
-[unix-refresh-client]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-refresh_client_at/
-[unix-set-option]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-set_option/
-[unix-swap-panes]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-swap_panes/
-[unix-switch-client]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-switch_client_at/
-[unix-detach-client]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-request_detach_client_at/
-[unix-private-daemon]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix/#val-with_private_daemon
-[eio-private-daemon]: https://libtmux.org/en/ocaml/latest/reference/libtmux_eio/#val-with_private_daemon
-[unix-kill-server]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-client-kill_server/
-[unix-bootstrap]: https://libtmux.org/en/ocaml/latest/reference/libtmux_unix-workspace-submit_bootstrap/
+[core-api]: https://libtmux.org/ocaml/reference/libtmux/
+[unix-api]: https://libtmux.org/ocaml/reference/libtmux_unix/
+[eio-api]: https://libtmux.org/ocaml/reference/libtmux_eio/
+[json-api]: https://libtmux.org/ocaml/reference/libtmux_json/
+[workspace-api]: https://libtmux.org/ocaml/workspace/reference/libtmux_workspace/
+[session]: https://libtmux.org/ocaml/reference/libtmux-session/
+[window]: https://libtmux.org/ocaml/reference/libtmux-window/
+[pane]: https://libtmux.org/ocaml/reference/libtmux-pane/
+[snapshot]: https://libtmux.org/ocaml/reference/libtmux-snapshot/
+[query]: https://libtmux.org/ocaml/reference/libtmux-query/
+[expr]: https://libtmux.org/ocaml/reference/libtmux-expr/
+[matching]: https://libtmux.org/ocaml/reference/libtmux-query-matching/
+[window-index]: https://libtmux.org/ocaml/reference/libtmux-window_link-index/
+[unix-client]: https://libtmux.org/ocaml/reference/libtmux_unix-client-t/
+[unix-capture]: https://libtmux.org/ocaml/reference/libtmux_unix-client-capture/
+[create-session]: https://libtmux.org/ocaml/reference/libtmux_unix-client-create_session/
+[split-pane]: https://libtmux.org/ocaml/reference/libtmux_unix-client-split_pane/
+[create-window]: https://libtmux.org/ocaml/reference/libtmux_unix-client-create_window/
+[spawn]: https://libtmux.org/ocaml/reference/libtmux-spawn-make/
+[link-window]: https://libtmux.org/ocaml/reference/libtmux_unix-client-link_window/
+[plan-panes]: https://libtmux.org/ocaml/reference/libtmux-plan-panes/
+[plan-explanation]: https://libtmux.org/ocaml/reference/libtmux-plan-explanation/
+[plan-source-filter]: https://libtmux.org/ocaml/reference/libtmux-plan-source_filter/
+[plan-residual]: https://libtmux.org/ocaml/reference/libtmux-plan-residual/
+[eio-client]: https://libtmux.org/ocaml/reference/libtmux_eio-client-t/
+[subscribe]: https://libtmux.org/ocaml/reference/libtmux_eio-client-subscribe/
+[send-text]: https://libtmux.org/ocaml/reference/libtmux_eio-client-send_text/
+[wait-for-text]: https://libtmux.org/ocaml/reference/libtmux_eio-client-wait_for_text/
+[unix-send-text]: https://libtmux.org/ocaml/reference/libtmux_unix-client-send_text/
+[unix-send-keys]: https://libtmux.org/ocaml/reference/libtmux_unix-client-send_keys/
+[unix-capture-text]: https://libtmux.org/ocaml/reference/libtmux_unix-client-capture_text/
+[unix-resize-pane]: https://libtmux.org/ocaml/reference/libtmux_unix-client-resize_pane/
+[unix-resize-window]: https://libtmux.org/ocaml/reference/libtmux_unix-client-resize_window/
+[unix-kill-pane]: https://libtmux.org/ocaml/reference/libtmux_unix-client-kill_pane/
+[unix-kill-window]: https://libtmux.org/ocaml/reference/libtmux_unix-client-kill_window/
+[unix-kill-session]: https://libtmux.org/ocaml/reference/libtmux_unix-client-kill_session/
+[unix-read-option]: https://libtmux.org/ocaml/reference/libtmux_unix-client-read_option/
+[unix-set-hook]: https://libtmux.org/ocaml/reference/libtmux_unix-client-set_hook/
+[unix-set-environment]: https://libtmux.org/ocaml/reference/libtmux_unix-client-set_environment/
+[unix-remove-environment]: https://libtmux.org/ocaml/reference/libtmux_unix-client-remove_environment/
+[unix-rotate-panes]: https://libtmux.org/ocaml/reference/libtmux_unix-client-rotate_panes/
+[unix-zoom-pane]: https://libtmux.org/ocaml/reference/libtmux_unix-client-zoom_pane/
+[unix-move-pane]: https://libtmux.org/ocaml/reference/libtmux_unix-client-move_pane/
+[unix-break-pane]: https://libtmux.org/ocaml/reference/libtmux_unix-client-break_pane/
+[unix-resize-control-client]: https://libtmux.org/ocaml/reference/libtmux_unix-client-resize_control_client_at/
+[unix-refresh-client]: https://libtmux.org/ocaml/reference/libtmux_unix-client-refresh_client_at/
+[unix-set-option]: https://libtmux.org/ocaml/reference/libtmux_unix-client-set_option/
+[unix-swap-panes]: https://libtmux.org/ocaml/reference/libtmux_unix-client-swap_panes/
+[unix-switch-client]: https://libtmux.org/ocaml/reference/libtmux_unix-client-switch_client_at/
+[unix-detach-client]: https://libtmux.org/ocaml/reference/libtmux_unix-client-request_detach_client_at/
+[unix-private-daemon]: https://libtmux.org/ocaml/reference/libtmux_unix/#val-with_private_daemon
+[eio-private-daemon]: https://libtmux.org/ocaml/reference/libtmux_eio/#val-with_private_daemon
+[unix-kill-server]: https://libtmux.org/ocaml/reference/libtmux_unix-client-kill_server/
+[unix-bootstrap]: https://libtmux.org/ocaml/reference/libtmux_unix-workspace-submit_bootstrap/

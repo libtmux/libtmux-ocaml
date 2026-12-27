@@ -13,7 +13,7 @@
 
 **libtmux · immutable model and typed queries**
 
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/ocaml/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/ocaml/)
 
 </div>
 
@@ -21,7 +21,7 @@ Build [queries][query] and inspect [captured tmux graphs][snapshot] with
 [`Libtmux`][api]. It does no tmux I/O and needs only the standard library. To
 reach a server, add the [blocking client](../unix/) or [Eio client](../eio/).
 
-[API](https://libtmux.org/en/ocaml/latest/reference/libtmux/) ·
+[API](https://libtmux.org/ocaml/reference/libtmux/) ·
 [Examples](#build-and-inspect-a-query) ·
 [Object graph](../docs/graph.md) ·
 [Queries](../docs/queries.md) · [Package boundaries](../docs/packages.md)
@@ -203,13 +203,13 @@ Notes:
 [Run the full graph example](../README.md#read-a-real-tmux-graph) ·
 [Query JSON](../json/) · [Changelog](CHANGELOG.md) · [MIT](../LICENSE)
 
-[api]: https://libtmux.org/en/ocaml/latest/reference/libtmux/
-[snapshot]: https://libtmux.org/en/ocaml/latest/reference/libtmux-snapshot-t/
-[snapshot-create]: https://libtmux.org/en/ocaml/latest/reference/libtmux-snapshot-create/
-[query]: https://libtmux.org/en/ocaml/latest/reference/libtmux-query/
-[expr]: https://libtmux.org/en/ocaml/latest/reference/libtmux-expr/
-[matching]: https://libtmux.org/en/ocaml/latest/reference/libtmux-query-matching/
-[exactly-one]: https://libtmux.org/en/ocaml/latest/reference/libtmux-query-exactly_one/
-[plan-panes]: https://libtmux.org/en/ocaml/latest/reference/libtmux-plan-panes/
-[plan-explanation]: https://libtmux.org/en/ocaml/latest/reference/libtmux-plan-explanation/
-[rel-any]: https://libtmux.org/en/ocaml/latest/reference/libtmux-expr-rel-any/
+[api]: https://libtmux.org/ocaml/reference/libtmux/
+[snapshot]: https://libtmux.org/ocaml/reference/libtmux-snapshot-t/
+[snapshot-create]: https://libtmux.org/ocaml/reference/libtmux-snapshot-create/
+[query]: https://libtmux.org/ocaml/reference/libtmux-query/
+[expr]: https://libtmux.org/ocaml/reference/libtmux-expr/
+[matching]: https://libtmux.org/ocaml/reference/libtmux-query-matching/
+[exactly-one]: https://libtmux.org/ocaml/reference/libtmux-query-exactly_one/
+[plan-panes]: https://libtmux.org/ocaml/reference/libtmux-plan-panes/
+[plan-explanation]: https://libtmux.org/ocaml/reference/libtmux-plan-explanation/
+[rel-any]: https://libtmux.org/ocaml/reference/libtmux-expr-rel-any/

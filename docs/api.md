@@ -1,6 +1,6 @@
 # Browse the OCaml API
 
-Browse the [published API reference](https://libtmux.org/en/ocaml/latest/reference/)
+Browse the [published API reference](https://libtmux.org/ocaml/reference/)
 for public modules and their contracts.
 
 The public `.mli` files define the API: module roles, types, which operations
@@ -33,8 +33,8 @@ $ opam exec -- dune build @doc
 Open `_build/default/_doc/_html/index.html` in a browser. The `.mli` links
 above also work from the repository.
 
-The hosted reference covers the [core and clients](https://libtmux.org/en/ocaml/latest/reference/)
-and the [workspace APIs](https://libtmux.org/en/ocaml/latest/workspace/reference/).
+The hosted reference covers the [core and clients](https://libtmux.org/ocaml/reference/)
+and the [workspace APIs](https://libtmux.org/ocaml/workspace/reference/).
 The [current status](status.md) records the remaining adoption and qualification
 gates separately from documentation availability.
 

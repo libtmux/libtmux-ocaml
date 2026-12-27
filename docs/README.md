@@ -1,6 +1,6 @@
 # Use libtmux from OCaml
 
-Browse the [published guides and API](https://libtmux.org/en/ocaml/latest/).
+Browse the [published guides and API](https://libtmux.org/ocaml/).
 
 Start with an explicit tmux endpoint. Capture immutable observations, inspect
 and filter them locally, then perform an explicit action with a bound target.

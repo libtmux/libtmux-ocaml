@@ -9,7 +9,7 @@
 
 **libtmux-workspace · native configuration and planning**
 
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/ocaml/latest/workspace/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/ocaml/workspace/)
 
 </div>
 <!-- /libtmux-logo -->
@@ -19,7 +19,7 @@ Validate workspace descriptions and preview their actions with
 [JSON codec](../json/) to read configuration files, and a [blocking](../unix/)
 or [Eio](../eio/) client to create sessions, windows and panes.
 
-[API](https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace/) ·
+[API](https://libtmux.org/ocaml/workspace/reference/libtmux_workspace/) ·
 [Examples](#preview-a-native-workspace) ·
 [Workspace guide](../docs/workspaces.md) · [Workspace CLI](../cli/) ·
 [Package boundaries](../docs/packages.md)
@@ -129,12 +129,12 @@ collisions, exit codes and recovery. Graph and queries are in the
 
 [JSON codec](../json/) · [Changelog](CHANGELOG.md) · [MIT](../LICENSE)
 
-[config-make]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace-config-make/
-[plan-make]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace-plan-make/
-[plan-actions]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace-plan-actions/
-[unix-workspace]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_unix-workspace/
-[eio-workspace]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_eio-workspace/
-[api]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace/
-[config]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace-config/
-[plan]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace-plan/
-[execution]: https://libtmux.org/en/ocaml/latest/workspace/reference/libtmux_workspace-execution/
+[config-make]: https://libtmux.org/ocaml/workspace/reference/libtmux_workspace-config-make/
+[plan-make]: https://libtmux.org/ocaml/workspace/reference/libtmux_workspace-plan-make/
+[plan-actions]: https://libtmux.org/ocaml/workspace/reference/libtmux_workspace-plan-actions/
+[unix-workspace]: https://libtmux.org/ocaml/workspace/reference/libtmux_unix-workspace/
+[eio-workspace]: https://libtmux.org/ocaml/workspace/reference/libtmux_eio-workspace/
+[api]: https://libtmux.org/ocaml/workspace/reference/libtmux_workspace/
+[config]: https://libtmux.org/ocaml/workspace/reference/libtmux_workspace-config/
+[plan]: https://libtmux.org/ocaml/workspace/reference/libtmux_workspace-plan/
+[execution]: https://libtmux.org/ocaml/workspace/reference/libtmux_workspace-execution/
