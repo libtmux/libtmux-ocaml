@@ -3,7 +3,7 @@
 - The model, typed queries, native Linux clients, output observation and
   workspace CLI are tested against real tmux 3.3a and 3.8. Releases in between
   are supported but not run in CI.
-- The [guide and API reference](https://libtmux.org/en/ocaml/) are hosted.
+- The [guide and API reference](https://libtmux.org/ocaml/) are hosted.
 - Not on opam yet. The final suite review is unfinished.
 
 ## What an application can use

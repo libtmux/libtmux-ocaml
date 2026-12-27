@@ -13,7 +13,7 @@
 
 **libtmux-json · bounded JSON interchange**
 
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/ocaml/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/ocaml/)
 
 </div>
 
@@ -22,7 +22,7 @@ workspace configuration with [`Libtmux_json`][api]. No tmux or filesystem I/O.
 Depends on the [core](../lib/), the [workspace package](../workspace/) and
 Yojson.
 
-[API](https://libtmux.org/en/ocaml/latest/reference/libtmux_json/) ·
+[API](https://libtmux.org/ocaml/reference/libtmux_json/) ·
 [Examples](#round-trip-a-query-and-locate-invalid-input) ·
 [Query semantics](../docs/queries.md) ·
 [Workspaces](../docs/workspaces.md) · [Package boundaries](../docs/packages.md)
@@ -114,10 +114,10 @@ More: [workspace guide](../docs/workspaces.md).
 
 [Changelog](CHANGELOG.md) · [MIT](../LICENSE)
 
-[api]: https://libtmux.org/en/ocaml/latest/reference/libtmux_json/
-[expr]: https://libtmux.org/en/ocaml/latest/reference/libtmux-expr-t/
-[encode]: https://libtmux.org/en/ocaml/latest/reference/libtmux_json-expr-to_string/
-[decode]: https://libtmux.org/en/ocaml/latest/reference/libtmux_json-expr-of_string/
-[decode-error]: https://libtmux.org/en/ocaml/latest/reference/libtmux_json-decode_error-t/
-[matching]: https://libtmux.org/en/ocaml/latest/reference/libtmux-query-matching/
-[compile]: https://libtmux.org/en/ocaml/latest/reference/libtmux-expr-compile/
+[api]: https://libtmux.org/ocaml/reference/libtmux_json/
+[expr]: https://libtmux.org/ocaml/reference/libtmux-expr-t/
+[encode]: https://libtmux.org/ocaml/reference/libtmux_json-expr-to_string/
+[decode]: https://libtmux.org/ocaml/reference/libtmux_json-expr-of_string/
+[decode-error]: https://libtmux.org/ocaml/reference/libtmux_json-decode_error-t/
+[matching]: https://libtmux.org/ocaml/reference/libtmux-query-matching/
+[compile]: https://libtmux.org/ocaml/reference/libtmux-expr-compile/
