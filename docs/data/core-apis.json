@@ -1,0 +1,42 @@
+{
+  "typed-graph": [
+    "Libtmux.Snapshot.sessions",
+    "Libtmux.Session.window_links",
+    "Libtmux.Window_link.window",
+    "Libtmux.Window.panes",
+    "Libtmux_unix.Client.capture",
+    "Libtmux_unix.Client.create_session",
+    "Libtmux_unix.Client.link_window"
+  ],
+  "watch": [
+    "Libtmux_eio.Client.connect",
+    "Libtmux_eio.Client.subscribe",
+    "Libtmux_eio.Subscription.wait_for_bytes",
+    "Libtmux_eio.Client.send_text"
+  ],
+  "send-keys": [
+    "Libtmux_unix.Client.send_text",
+    "Libtmux_unix.Client.send_keys",
+    "Libtmux_unix.Client.wait_for_text"
+  ],
+  "rename-windows": [
+    "Libtmux_unix.Client.rename_window",
+    "Libtmux.Snapshot.find_window",
+    "Libtmux.Window.name"
+  ],
+  "create-windows": [
+    "Libtmux_unix.Client.create_window",
+    "Libtmux.Snapshot.find_window"
+  ],
+  "move-windows": [
+    "Libtmux_unix.Client.move_window_at",
+    "Libtmux.Window.links",
+    "Libtmux.Window_link.index",
+    "Libtmux.Query.exactly_one"
+  ],
+  "set-layouts": [
+    "Libtmux_unix.Client.split_pane",
+    "Libtmux_unix.Client.select_layout",
+    "Libtmux.Pane.width"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "workspace": {
+    "file": "examples/showcase_graph.ml",
+    "lang": "ocaml",
+    "from": "let config =",
+    "to": "| Error error -> failwith (Format.asprintf \"%a\" Config.pp_error error)",
+    "ci": {
+      "workflow": ".github/workflows/ocaml.yml",
+      "command": "opam exec -- python3 test/showcase_test.py"
+    },
+    "more": [
+      {
+        "from": "let plan =",
+        "to": "let operation = get (Workspace.submit_bootstrap ~binary plan) in"
+      },
+      {
+        "from": "let receipt = get (Workspace.await operation) in",
+        "to": "let initial = List.hd (Iarray.get receipt.steps 0).created in"
+      }
+    ]
+  }
+}

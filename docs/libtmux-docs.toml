@@ -1,0 +1,77 @@
+schema = 1
+
+[ports.ocaml]
+projectName = "libtmux-ocaml"
+logoLanguage = "ocaml"
+shortName = "ML"
+name = "OCaml"
+language = "OCaml"
+packageName = "libtmux"
+repo = "libtmux/libtmux-ocaml"
+checkout = "~/work/libtmux/libtmux-ocaml"
+worktree = "~/work/libtmux/libtmux-ocaml-docs-site"
+tagGrammar = "semver"
+renderer = "astro"
+generator = "OCaml typed interfaces and odoc comments"
+referenceKind = "model"
+workspaceCli = "tmux-workspace apply"
+workspaceCliAvailability = "local"
+
+[ports.ocaml.source]
+path = "lib"
+ref = "master"
+
+[ports.ocaml.docsDispatch]
+workflow = "docs.yml"
+
+[ports.ocaml.productAvailability]
+workspace = "available"
+mcp = "excluded"
+
+[[ports.ocaml.packages]]
+id = "workspace"
+name = "libtmux-workspace-cli"
+executable = "tmux-workspace"
+
+[ports.ocaml.packages.source]
+path = "cli"
+ref = "master"
+
+[[ports.ocaml.packages.installs]]
+label = "opam (source)"
+target = "Terminal"
+lang = "console"
+code = '''
+git clone https://github.com/libtmux/libtmux-ocaml.git && \
+  cd libtmux-ocaml && \
+  opam install .'''
+note = "Build the CLI from source, then use tmux-workspace apply with a validated JSON workspace."
+
+[[ports.ocaml.installs]]
+label = "opam (source)"
+target = "Terminal"
+lang = "console"
+code = '''
+git clone https://github.com/libtmux/libtmux-ocaml.git && \
+  cd libtmux-ocaml && \
+  opam install .'''
+note = "Source installation; no registry release. Requires OCaml 5.5.2, Linux and tmux 3.3a through 3.8."
+
+[ports.ocaml.initProject]
+lang = "console"
+code = "dune init project my_tmux_app"
+
+[ports.ocaml.installForms.release]
+lang = "console"
+code = "opam install ."
+
+[ports.ocaml.installForms.prerelease]
+lang = "console"
+code = "opam install ."
+
+[ports.ocaml.installForms.git]
+lang = "console"
+code = '''
+git clone https://github.com/libtmux/libtmux-ocaml.git && \
+  cd libtmux-ocaml && \
+  opam install .'''

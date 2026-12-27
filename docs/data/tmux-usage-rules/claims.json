@@ -1,0 +1,6300 @@
+[
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.rename_window",
+    "command": "rename-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.rename_window"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rename_window target ~name = Command.Rename_window (target, name)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rename_window target ~name = Command.Rename_window (target, name)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Rename_window (target, name) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "( \"rename-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.rename_session",
+    "command": "rename-session",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.rename_session"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rename_session target ~name = Command.Rename_session (target, name)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rename_session target ~name = Command.Rename_session (target, name)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Rename_session (target, name) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "( \"rename-session\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.switch_client_at",
+    "command": "switch-client",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.switch_client_at"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let switch_client_at ?(update_environment = false) client ~session ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Switch_client_at { client; session; update_environment })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Command.Switch_client_at { client; session = target; update_environment } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"switch-client\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.request_detach_client_at",
+    "command": "detach-client",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.request_detach_client_at"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let request_detach_client_at client ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Request_detach_client_at client)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Request_detach_client_at client ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"detach-client\", [ \"-t\"; client_name c client ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.refresh_client_at",
+    "command": "refresh-client",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.refresh_client_at"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let refresh_client_at ?(status_only = false) client ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Refresh_client_at (client, status_only))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Refresh_client_at (client, status_only) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:230",
+        "has": [
+          "( \"refresh-client\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.resize_control_client_at",
+    "command": "refresh-client",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.resize_control_client_at"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let resize_control_client_at client ~width ~height ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Resize_control_client_at { client; width; height })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Resize_control_client_at { client; width; height } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:233",
+        "has": [
+          "( \"refresh-client\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.send_text",
+    "command": "send-keys",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.send_text target ~text)"
+        ],
+        "in": "Libtmux_unix.Client.send_text"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let send_text target ~text = Command.Send_text (target, text)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let send_text target ~text = Command.Send_text (target, text)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Send_text (target, text) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"send-keys\", [ \"-t\"; pane target; \"-l\"; \"--\"; text ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.send_keys",
+    "command": "send-keys",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.send_keys target keys)"
+        ],
+        "in": "Libtmux_unix.Client.send_keys"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let send_keys target keys = Command.Send_keys (target, keys)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let send_keys target keys = Command.Send_keys (target, keys)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Send_keys (target, keys) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"send-keys\", [ \"-t\"; pane target; \"--\" ] @ List.map key keys)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.wait_for",
+    "command": "wait-for",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.raw lane ~pidfd:(Some c.pidfd)"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.wait_for channel)"
+        ],
+        "in": "Libtmux_unix.Client.wait_for"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let wait_for channel = Command.Wait_for channel"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let wait_for channel = Command.Wait_for channel"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Wait_for channel | Signal channel ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"wait-for\", args)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.signal",
+    "command": "wait-for",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.signal channel)"
+        ],
+        "in": "Libtmux_unix.Client.signal"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let signal channel = Command.Signal channel"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let signal channel = Command.Signal channel"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Wait_for channel | Signal channel ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"wait-for\", args)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture_environment",
+    "command": "show-environment",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/environment_io.ml",
+        "has": [
+          "Read_process.run c \"show-environment\" arguments (fun body ->"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.capture_environment"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let capture_environment ?(hidden = false) scope ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Capture_environment (scope, hidden)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture_environment (scope, hidden) ->"
+        ],
+        "within": "prepare"
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "( \"show-environment\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.set_environment",
+    "command": "set-environment",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.set_environment"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_environment ?(hidden = false) scope ~name value ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Set_environment { scope; name; value; hidden })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Set_environment { scope; name; value; hidden } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"set-environment\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.unset_environment",
+    "command": "set-environment",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.unset_environment"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let unset_environment scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Unset_environment (scope, name))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Unset_environment (scope, name) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"set-environment\", environment_scope c scope @ [ \"-u\"; \"--\"; name ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.remove_environment",
+    "command": "set-environment",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.remove_environment"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let remove_environment scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Remove_environment (scope, name))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Remove_environment (scope, name) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"set-environment\", environment_scope c scope @ [ \"-r\"; \"--\"; name ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture_options",
+    "command": "show-options",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/options_io.ml",
+        "has": [
+          "Read_process.run c"
+        ],
+        "within": "capture"
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.capture_options"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let capture_options ?(include_inherited = false) scope ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Capture_options (scope, include_inherited)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture_options (scope, include_inherited) ->"
+        ],
+        "within": "prepare"
+      },
+      {
+        "at": "unix/engine.ml:110",
+        "has": [
+          "( \"show-options\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.read_option",
+    "command": "show-options",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/options_io.ml",
+        "has": [
+          "Read_process.run c \"show-options\" arguments (fun body ->"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.read_option"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let read_option ?(include_inherited = true) scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Read_option (scope, name, include_inherited)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Read_option (scope, name, include_inherited) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml:116",
+        "has": [
+          "( \"show-options\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.set_option",
+    "command": "set-option",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.set_option"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_option ?index ?(append = false) scope ~name value ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Set_option { scope; name; index; value; append })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Set_option { scope; name; index = number; value; append } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:308",
+        "has": [
+          "( \"set-option\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.unset_option",
+    "command": "set-option",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.unset_option"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let unset_option ?index scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Unset_option (scope, name, index))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Unset_option (scope, name, number) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:314",
+        "has": [
+          "( \"set-option\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.clear_option_array",
+    "command": "set-option",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.clear_option_array"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let clear_option_array scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Clear_option_array (scope, name))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Clear_option_array (scope, name) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"set-option\", option_scope c scope @ [ \"--\"; name; \"\" ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture_hooks",
+    "command": "show-hooks",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/options_io.ml",
+        "has": [
+          "Read_process.run c"
+        ],
+        "within": "capture"
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.capture_hooks scope)"
+        ],
+        "in": "Libtmux_unix.Client.capture_hooks"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let capture_hooks scope = Command.Capture_hooks scope"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let capture_hooks scope = Command.Capture_hooks scope"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture_hooks scope ->"
+        ],
+        "within": "prepare"
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"show-hooks\", Command_encoding.option_scope connection scope)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.read_hook",
+    "command": "show-options",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/options_io.ml",
+        "has": [
+          "Read_process.run c \"show-options\" arguments (fun body ->"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.read_hook"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let read_hook ?(include_inherited = true) scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Read_hook (scope, name, include_inherited)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Read_hook (scope, name, include_inherited) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml:131",
+        "has": [
+          "( \"show-options\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.set_hook",
+    "command": "set-hook",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.set_hook"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_hook ?index ?(append = false) scope ~name commands ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Set_hook { scope; name; index; commands; append })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Set_hook { scope; name; index = number; commands; append } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:326",
+        "has": [
+          "( \"set-hook\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.remove_hook",
+    "command": "set-hook",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.remove_hook"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let remove_hook ?index scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Remove_hook (scope, name, index))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Remove_hook (scope, name, number) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:332",
+        "has": [
+          "( \"set-hook\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.run_hook",
+    "command": "set-hook",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.run_hook scope name)"
+        ],
+        "in": "Libtmux_unix.Client.run_hook"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let run_hook scope name = Command.Mutate (Run_hook (scope, name))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let run_hook scope name = Command.Mutate (Run_hook (scope, name))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Run_hook (scope, name) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"set-hook\", option_scope c scope @ [ \"-R\"; \"--\"; name ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.create_session",
+    "command": "new-session",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "ignore (C.request c ~acknowledged ~replied name args);"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.create_session"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let create_session ?window_name ?(width = 80) ?(height = 24)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Create_session { name; window_name; width; height; spawn }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Create_session { name; window_name; width; height; spawn = spec } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"new-session\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.create_window",
+    "command": "new-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "ignore (C.request c ~acknowledged ~replied name args);"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.create_window"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let create_window ?index ?name ?(spawn = Spawn.default) session ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Create_window { session; index; name; spawn }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Create_window { session = target; index = number; name; spawn = spec } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"new-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.split_pane",
+    "command": "split-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "ignore (C.request c ~acknowledged ~replied name args);"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.split_pane"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let split_pane ?size ?(spawn = Spawn.default) pane ~direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Split_pane { pane; direction; size; spawn }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Split_pane { pane = target; direction = side; size = extent; spawn = spec }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"split-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.break_pane",
+    "command": "break-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "ignore (C.request c ~acknowledged ~replied name args);"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.break_pane"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let break_pane ?name pane ~session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Break_pane { pane; session; index; name }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Break_pane { pane = target; session; index; name } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"break-pane\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.kill_session",
+    "command": "kill-session",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.kill_session session)"
+        ],
+        "in": "Libtmux_unix.Client.kill_session"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_session session = Command.Mutate (Kill_session session)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_session session = Command.Mutate (Kill_session session)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Command.Kill_session target -> (\"kill-session\", [ \"-t\"; session c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Command.Kill_session target -> (\"kill-session\", [ \"-t\"; session c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.kill_window",
+    "command": "kill-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.kill_window window)"
+        ],
+        "in": "Libtmux_unix.Client.kill_window"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_window window = Command.Mutate (Kill_window window)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_window window = Command.Mutate (Kill_window window)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Kill_window target -> (\"kill-window\", [ \"-t\"; window c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Kill_window target -> (\"kill-window\", [ \"-t\"; window c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.kill_pane",
+    "command": "kill-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.kill_pane pane)"
+        ],
+        "in": "Libtmux_unix.Client.kill_pane"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_pane pane = Command.Mutate (Kill_pane pane)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_pane pane = Command.Mutate (Kill_pane pane)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Kill_pane target -> (\"kill-pane\", [ \"-t\"; pane c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Kill_pane target -> (\"kill-pane\", [ \"-t\"; pane c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.kill_server",
+    "command": "kill-server",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the engine hands this command to the connection, which writes `kill-server` and waits for the daemon to exit.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Mutate Kill_server -> C.kill_server c"
+        ]
+      },
+      {
+        "at": "unix/connection.ml",
+        "has": [
+          "let command = protocol (P.Command.render \"kill-server\" []) in"
+        ],
+        "within": "kill_server"
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection Libtmux.Operations.kill_server"
+        ],
+        "in": "Libtmux_unix.Client.kill_server"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_server = Command.Mutate Kill_server"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.select_window_at",
+    "command": "select-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.select_window_at"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let select_window_at session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Select_window_at (session, index))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Select_window_at (target, number) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"select-window\", [ \"-t\"; at c target number ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.unlink_window_at",
+    "command": "unlink-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.unlink_window_at"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let unlink_window_at ?(allow_kill = false) session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Unlink_window_at { session; index; allow_kill })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Unlink_window_at { session; index; allow_kill } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"unlink-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.link_window",
+    "command": "link-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.link_window"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let link_window window ~session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Link_window { window; session; index })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Link_window { window = target; session; index } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"link-window\", [ \"-d\"; \"-s\"; window c target; \"-t\"; at c session index ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.move_window_at",
+    "command": "move-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.move_window_at"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let move_window_at from_session ~from_index ~session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Move_window_at { from_session; from_index; session; index })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Move_window_at { from_session; from_index; session; index } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"move-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.select_pane",
+    "command": "select-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.select_pane pane)"
+        ],
+        "in": "Libtmux_unix.Client.select_pane"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let select_pane pane = Command.Mutate (Select_pane pane)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let select_pane pane = Command.Mutate (Select_pane pane)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Select_pane target -> (\"select-pane\", [ \"-t\"; pane c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Select_pane target -> (\"select-pane\", [ \"-t\"; pane c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.set_pane_title",
+    "command": "select-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.set_pane_title"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_pane_title pane ~title = Command.Mutate (Set_pane_title (pane, title))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_pane_title pane ~title = Command.Mutate (Set_pane_title (pane, title))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Set_pane_title (target, title) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"select-pane\", [ \"-t\"; pane c target; \"-T\"; format_text title ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.resize_pane",
+    "command": "resize-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.resize_pane"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let resize_pane ?width ?height pane ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Resize_pane { pane; width; height })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Resize_pane { pane = target; width; height } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"resize-pane\", [ \"-t\"; pane c target ] @ geometry width height)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.resize_window",
+    "command": "resize-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.resize_window"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let resize_window ?width ?height window ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Resize_window { window; width; height })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Resize_window { window = target; width; height } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"resize-window\", [ \"-t\"; window c target ] @ geometry width height)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.select_layout",
+    "command": "select-layout",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.select_layout"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let select_layout window layout ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Select_layout (window, layout))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Select_layout (target, value) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"select-layout\", [ \"-t\"; window c target; \"--\"; layout value ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.cycle_layout",
+    "command": "next-layout",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.cycle_layout"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let cycle_layout window direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Cycle_layout (window, direction))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Cycle_layout (target, value) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| `Next -> \"next-layout\""
+        ]
+      }
+    ],
+    "when": "direction is `Next"
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.cycle_layout",
+    "command": "previous-layout",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.cycle_layout"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let cycle_layout window direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Cycle_layout (window, direction))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Cycle_layout (target, value) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| `Previous -> \"previous-layout\"),"
+        ]
+      }
+    ],
+    "when": "direction is `Previous"
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.move_pane",
+    "command": "move-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.move_pane"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let move_pane ?size pane ~beside ~direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Move_pane { pane; beside; direction; size })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Move_pane { pane = target; beside; direction = side; size = extent } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"move-pane\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.swap_panes",
+    "command": "swap-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.swap_panes pane other)"
+        ],
+        "in": "Libtmux_unix.Client.swap_panes"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let swap_panes pane other = Command.Mutate (Swap_panes (pane, other))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let swap_panes pane other = Command.Mutate (Swap_panes (pane, other))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Swap_panes (target, other) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"swap-pane\", [ \"-d\"; \"-s\"; pane c target; \"-t\"; pane c other ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.rotate_panes",
+    "command": "rotate-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.rotate_panes"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rotate_panes window direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Rotate_panes (window, direction))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Rotate_panes (target, value) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"rotate-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.zoom_pane",
+    "command": "resize-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.zoom_pane pane)"
+        ],
+        "in": "Libtmux_unix.Client.zoom_pane"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let zoom_pane pane = Command.Mutate (Zoom_pane pane)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let zoom_pane pane = Command.Mutate (Zoom_pane pane)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Zoom_pane target -> (\"resize-pane\", [ \"-Z\"; \"-t\"; pane c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Zoom_pane target -> (\"resize-pane\", [ \"-Z\"; \"-t\"; pane c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.respawn_pane",
+    "command": "respawn-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection"
+        ],
+        "in": "Libtmux_unix.Client.respawn_pane"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let respawn_pane ?(kill_running = false) pane spawn ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Respawn_pane { pane; spawn; kill_running })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Respawn_pane { pane = target; spawn = spec; kill_running } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"respawn-pane\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.clear_history",
+    "command": "clear-history",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "unix/generated_operations.ml",
+        "has": [
+          "Client.run ?cancel connection (Libtmux.Operations.clear_history pane)"
+        ],
+        "in": "Libtmux_unix.Client.clear_history"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let clear_history pane = Command.Mutate (Clear_history pane)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let clear_history pane = Command.Mutate (Clear_history pane)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Clear_history target -> (\"clear-history\", [ \"-t\"; pane c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Clear_history target -> (\"clear-history\", [ \"-t\"; pane c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture",
+    "command": "list-sessions",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/acquisition.ml",
+        "has": [
+          "metadata client \"list-sessions\" []"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "let capture ?cancel t = run ?cancel t (Libtmux.Operations.capture ())"
+        ],
+        "in": "Libtmux_unix.Client.capture"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture -> Acquisition.snapshot c"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture",
+    "command": "list-windows",
+    "scope": "server",
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/acquisition.ml",
+        "has": [
+          "metadata client \"list-windows\" [ \"-a\" ]"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "let capture ?cancel t = run ?cancel t (Libtmux.Operations.capture ())"
+        ],
+        "in": "Libtmux_unix.Client.capture"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture -> Acquisition.snapshot c"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture",
+    "command": "list-panes",
+    "scope": "server",
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/acquisition.ml",
+        "has": [
+          "metadata client \"list-panes\" [ \"-a\" ]"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "let capture ?cancel t = run ?cancel t (Libtmux.Operations.capture ())"
+        ],
+        "in": "Libtmux_unix.Client.capture"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture -> Acquisition.snapshot c"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture",
+    "command": "list-clients",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/acquisition.ml",
+        "has": [
+          "metadata client \"list-clients\" []"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "let capture ?cancel t = run ?cancel t (Libtmux.Operations.capture ())"
+        ],
+        "in": "Libtmux_unix.Client.capture"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture -> Acquisition.snapshot c"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture_text",
+    "command": "capture-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "no_output client \"capture-pane\""
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "run ?cancel t"
+        ],
+        "in": "Libtmux_unix.Client.capture_text"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture_text",
+    "command": "list-buffers",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "metadata client \"list-buffers\""
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "run ?cancel t"
+        ],
+        "in": "Libtmux_unix.Client.capture_text"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ],
+    "incidental": true
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture_text",
+    "command": "save-buffer",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "no_output client \"save-buffer\" [ \"-b\"; buffer; file.path ];"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "run ?cancel t"
+        ],
+        "in": "Libtmux_unix.Client.capture_text"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ],
+    "incidental": true
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture_text",
+    "command": "delete-buffer",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "no_output client \"delete-buffer\" [ \"-b\"; buffer ];"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "run ?cancel t"
+        ],
+        "in": "Libtmux_unix.Client.capture_text"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ],
+    "incidental": true,
+    "when": "while the connection remains open"
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_unix.Client.capture_text",
+    "command": "show-hooks",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "let body = request client \"show-hooks\" arguments in"
+        ]
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "run ?cancel t"
+        ],
+        "in": "Libtmux_unix.Client.capture_text"
+      },
+      {
+        "at": "unix/libtmux_unix.ml",
+        "has": [
+          "await_owned ?cancel (Engine.submit t.engine command)))"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ],
+    "incidental": true
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.rename_window",
+    "command": "rename-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.rename_window target ~name)"
+        ],
+        "in": "Libtmux_eio.Client.rename_window"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rename_window target ~name = Command.Rename_window (target, name)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rename_window target ~name = Command.Rename_window (target, name)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Rename_window (target, name) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "( \"rename-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.rename_session",
+    "command": "rename-session",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.rename_session target ~name)"
+        ],
+        "in": "Libtmux_eio.Client.rename_session"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rename_session target ~name = Command.Rename_session (target, name)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rename_session target ~name = Command.Rename_session (target, name)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Rename_session (target, name) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "( \"rename-session\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.switch_client_at",
+    "command": "switch-client",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.switch_client_at"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let switch_client_at ?(update_environment = false) client ~session ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Switch_client_at { client; session; update_environment })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Command.Switch_client_at { client; session = target; update_environment } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"switch-client\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.request_detach_client_at",
+    "command": "detach-client",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.request_detach_client_at client)"
+        ],
+        "in": "Libtmux_eio.Client.request_detach_client_at"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let request_detach_client_at client ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Request_detach_client_at client)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Request_detach_client_at client ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"detach-client\", [ \"-t\"; client_name c client ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.refresh_client_at",
+    "command": "refresh-client",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.refresh_client_at"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let refresh_client_at ?(status_only = false) client ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Refresh_client_at (client, status_only))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Refresh_client_at (client, status_only) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:230",
+        "has": [
+          "( \"refresh-client\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.resize_control_client_at",
+    "command": "refresh-client",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.resize_control_client_at"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let resize_control_client_at client ~width ~height ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Resize_control_client_at { client; width; height })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Resize_control_client_at { client; width; height } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:233",
+        "has": [
+          "( \"refresh-client\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.send_text",
+    "command": "send-keys",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.send_text target ~text)"
+        ],
+        "in": "Libtmux_eio.Client.send_text"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let send_text target ~text = Command.Send_text (target, text)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let send_text target ~text = Command.Send_text (target, text)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Send_text (target, text) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"send-keys\", [ \"-t\"; pane target; \"-l\"; \"--\"; text ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.send_keys",
+    "command": "send-keys",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.send_keys target keys)"
+        ],
+        "in": "Libtmux_eio.Client.send_keys"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let send_keys target keys = Command.Send_keys (target, keys)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let send_keys target keys = Command.Send_keys (target, keys)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Send_keys (target, keys) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"send-keys\", [ \"-t\"; pane target; \"--\" ] @ List.map key keys)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.wait_for",
+    "command": "wait-for",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.raw lane ~pidfd:(Some c.pidfd)"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.wait_for channel)"
+        ],
+        "in": "Libtmux_eio.Client.wait_for"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let wait_for channel = Command.Wait_for channel"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let wait_for channel = Command.Wait_for channel"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Wait_for channel | Signal channel ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"wait-for\", args)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.signal",
+    "command": "wait-for",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.signal channel)"
+        ],
+        "in": "Libtmux_eio.Client.signal"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let signal channel = Command.Signal channel"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let signal channel = Command.Signal channel"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Wait_for channel | Signal channel ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"wait-for\", args)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture_environment",
+    "command": "show-environment",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/environment_io.ml",
+        "has": [
+          "Read_process.run c \"show-environment\" arguments (fun body ->"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.capture_environment ?hidden scope)"
+        ],
+        "in": "Libtmux_eio.Client.capture_environment"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let capture_environment ?(hidden = false) scope ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Capture_environment (scope, hidden)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture_environment (scope, hidden) ->"
+        ],
+        "within": "prepare"
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "( \"show-environment\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.set_environment",
+    "command": "set-environment",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.set_environment"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_environment ?(hidden = false) scope ~name value ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Set_environment { scope; name; value; hidden })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Set_environment { scope; name; value; hidden } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"set-environment\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.unset_environment",
+    "command": "set-environment",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.unset_environment scope name)"
+        ],
+        "in": "Libtmux_eio.Client.unset_environment"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let unset_environment scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Unset_environment (scope, name))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Unset_environment (scope, name) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"set-environment\", environment_scope c scope @ [ \"-u\"; \"--\"; name ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.remove_environment",
+    "command": "set-environment",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.remove_environment scope name)"
+        ],
+        "in": "Libtmux_eio.Client.remove_environment"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let remove_environment scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Remove_environment (scope, name))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Remove_environment (scope, name) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"set-environment\", environment_scope c scope @ [ \"-r\"; \"--\"; name ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture_options",
+    "command": "show-options",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/options_io.ml",
+        "has": [
+          "Read_process.run c"
+        ],
+        "within": "capture"
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.capture_options"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let capture_options ?(include_inherited = false) scope ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Capture_options (scope, include_inherited)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture_options (scope, include_inherited) ->"
+        ],
+        "within": "prepare"
+      },
+      {
+        "at": "unix/engine.ml:110",
+        "has": [
+          "( \"show-options\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.read_option",
+    "command": "show-options",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/options_io.ml",
+        "has": [
+          "Read_process.run c \"show-options\" arguments (fun body ->"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.read_option"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let read_option ?(include_inherited = true) scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Read_option (scope, name, include_inherited)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Read_option (scope, name, include_inherited) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml:116",
+        "has": [
+          "( \"show-options\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.set_option",
+    "command": "set-option",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.set_option"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_option ?index ?(append = false) scope ~name value ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Set_option { scope; name; index; value; append })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Set_option { scope; name; index = number; value; append } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:308",
+        "has": [
+          "( \"set-option\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.unset_option",
+    "command": "set-option",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.unset_option ?index scope name)"
+        ],
+        "in": "Libtmux_eio.Client.unset_option"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let unset_option ?index scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Unset_option (scope, name, index))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Unset_option (scope, name, number) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:314",
+        "has": [
+          "( \"set-option\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.clear_option_array",
+    "command": "set-option",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.clear_option_array scope name)"
+        ],
+        "in": "Libtmux_eio.Client.clear_option_array"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let clear_option_array scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Clear_option_array (scope, name))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Clear_option_array (scope, name) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"set-option\", option_scope c scope @ [ \"--\"; name; \"\" ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture_hooks",
+    "command": "show-hooks",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/options_io.ml",
+        "has": [
+          "Read_process.run c"
+        ],
+        "within": "capture"
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.capture_hooks scope)"
+        ],
+        "in": "Libtmux_eio.Client.capture_hooks"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let capture_hooks scope = Command.Capture_hooks scope"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let capture_hooks scope = Command.Capture_hooks scope"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture_hooks scope ->"
+        ],
+        "within": "prepare"
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Some (\"show-hooks\", Command_encoding.option_scope connection scope)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.read_hook",
+    "command": "show-options",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/options_io.ml",
+        "has": [
+          "Read_process.run c \"show-options\" arguments (fun body ->"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.read_hook"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let read_hook ?(include_inherited = true) scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Read_hook (scope, name, include_inherited)"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Read_hook (scope, name, include_inherited) ->"
+        ]
+      },
+      {
+        "at": "unix/engine.ml:131",
+        "has": [
+          "( \"show-options\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.set_hook",
+    "command": "set-hook",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.set_hook"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_hook ?index ?(append = false) scope ~name commands ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Set_hook { scope; name; index; commands; append })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Set_hook { scope; name; index = number; commands; append } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:326",
+        "has": [
+          "( \"set-hook\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.remove_hook",
+    "command": "set-hook",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.remove_hook ?index scope name)"
+        ],
+        "in": "Libtmux_eio.Client.remove_hook"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let remove_hook ?index scope name ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Remove_hook (scope, name, index))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Remove_hook (scope, name, number) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml:332",
+        "has": [
+          "( \"set-hook\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.run_hook",
+    "command": "set-hook",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.run_hook scope name)"
+        ],
+        "in": "Libtmux_eio.Client.run_hook"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let run_hook scope name = Command.Mutate (Run_hook (scope, name))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let run_hook scope name = Command.Mutate (Run_hook (scope, name))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Run_hook (scope, name) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"set-hook\", option_scope c scope @ [ \"-R\"; \"--\"; name ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.create_session",
+    "command": "new-session",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "ignore (C.request c ~acknowledged ~replied name args);"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.create_session"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let create_session ?window_name ?(width = 80) ?(height = 24)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Create_session { name; window_name; width; height; spawn }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Create_session { name; window_name; width; height; spawn = spec } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"new-session\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.create_window",
+    "command": "new-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "ignore (C.request c ~acknowledged ~replied name args);"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.create_window"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let create_window ?index ?name ?(spawn = Spawn.default) session ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Create_window { session; index; name; spawn }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Create_window { session = target; index = number; name; spawn = spec } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"new-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.split_pane",
+    "command": "split-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "ignore (C.request c ~acknowledged ~replied name args);"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.split_pane"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let split_pane ?size ?(spawn = Spawn.default) pane ~direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Split_pane { pane; direction; size; spawn }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Split_pane { pane = target; direction = side; size = extent; spawn = spec }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"split-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.break_pane",
+    "command": "break-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "ignore (C.request c ~acknowledged ~replied name args);"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.break_pane"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let break_pane ?name pane ~session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Break_pane { pane; session; index; name }"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Break_pane { pane = target; session; index; name } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"break-pane\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.kill_session",
+    "command": "kill-session",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.kill_session session)"
+        ],
+        "in": "Libtmux_eio.Client.kill_session"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_session session = Command.Mutate (Kill_session session)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_session session = Command.Mutate (Kill_session session)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Command.Kill_session target -> (\"kill-session\", [ \"-t\"; session c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Command.Kill_session target -> (\"kill-session\", [ \"-t\"; session c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.kill_window",
+    "command": "kill-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.kill_window window)"
+        ],
+        "in": "Libtmux_eio.Client.kill_window"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_window window = Command.Mutate (Kill_window window)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_window window = Command.Mutate (Kill_window window)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Kill_window target -> (\"kill-window\", [ \"-t\"; window c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Kill_window target -> (\"kill-window\", [ \"-t\"; window c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.kill_pane",
+    "command": "kill-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.kill_pane pane)"
+        ],
+        "in": "Libtmux_eio.Client.kill_pane"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_pane pane = Command.Mutate (Kill_pane pane)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_pane pane = Command.Mutate (Kill_pane pane)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Kill_pane target -> (\"kill-pane\", [ \"-t\"; pane c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Kill_pane target -> (\"kill-pane\", [ \"-t\"; pane c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.kill_server",
+    "command": "kill-server",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the engine hands this command to the connection, which writes `kill-server` and waits for the daemon to exit.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Mutate Kill_server -> C.kill_server c"
+        ]
+      },
+      {
+        "at": "unix/connection.ml",
+        "has": [
+          "let command = protocol (P.Command.render \"kill-server\" []) in"
+        ],
+        "within": "kill_server"
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection Libtmux.Operations.kill_server"
+        ],
+        "in": "Libtmux_eio.Client.kill_server"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let kill_server = Command.Mutate Kill_server"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.select_window_at",
+    "command": "select-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.select_window_at session ~index)"
+        ],
+        "in": "Libtmux_eio.Client.select_window_at"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let select_window_at session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Select_window_at (session, index))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Select_window_at (target, number) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"select-window\", [ \"-t\"; at c target number ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.unlink_window_at",
+    "command": "unlink-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.unlink_window_at"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let unlink_window_at ?(allow_kill = false) session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Unlink_window_at { session; index; allow_kill })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Unlink_window_at { session; index; allow_kill } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"unlink-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.link_window",
+    "command": "link-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.link_window"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let link_window window ~session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Link_window { window; session; index })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Link_window { window = target; session; index } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"link-window\", [ \"-d\"; \"-s\"; window c target; \"-t\"; at c session index ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.move_window_at",
+    "command": "move-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.move_window_at"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let move_window_at from_session ~from_index ~session ~index ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Move_window_at { from_session; from_index; session; index })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Move_window_at { from_session; from_index; session; index } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"move-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.select_pane",
+    "command": "select-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.select_pane pane)"
+        ],
+        "in": "Libtmux_eio.Client.select_pane"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let select_pane pane = Command.Mutate (Select_pane pane)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let select_pane pane = Command.Mutate (Select_pane pane)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Select_pane target -> (\"select-pane\", [ \"-t\"; pane c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Select_pane target -> (\"select-pane\", [ \"-t\"; pane c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.set_pane_title",
+    "command": "select-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.set_pane_title pane ~title)"
+        ],
+        "in": "Libtmux_eio.Client.set_pane_title"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_pane_title pane ~title = Command.Mutate (Set_pane_title (pane, title))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let set_pane_title pane ~title = Command.Mutate (Set_pane_title (pane, title))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Set_pane_title (target, title) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"select-pane\", [ \"-t\"; pane c target; \"-T\"; format_text title ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.resize_pane",
+    "command": "resize-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.resize_pane ?width ?height pane)"
+        ],
+        "in": "Libtmux_eio.Client.resize_pane"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let resize_pane ?width ?height pane ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Resize_pane { pane; width; height })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Resize_pane { pane = target; width; height } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"resize-pane\", [ \"-t\"; pane c target ] @ geometry width height)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.resize_window",
+    "command": "resize-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.resize_window"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let resize_window ?width ?height window ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Resize_window { window; width; height })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Resize_window { window = target; width; height } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"resize-window\", [ \"-t\"; window c target ] @ geometry width height)"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.select_layout",
+    "command": "select-layout",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.select_layout window layout)"
+        ],
+        "in": "Libtmux_eio.Client.select_layout"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let select_layout window layout ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Select_layout (window, layout))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Select_layout (target, value) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"select-layout\", [ \"-t\"; window c target; \"--\"; layout value ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.cycle_layout",
+    "command": "next-layout",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.cycle_layout window direction)"
+        ],
+        "in": "Libtmux_eio.Client.cycle_layout"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let cycle_layout window direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Cycle_layout (window, direction))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Cycle_layout (target, value) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| `Next -> \"next-layout\""
+        ]
+      }
+    ],
+    "when": "direction is `Next"
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.cycle_layout",
+    "command": "previous-layout",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.cycle_layout window direction)"
+        ],
+        "in": "Libtmux_eio.Client.cycle_layout"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let cycle_layout window direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Cycle_layout (window, direction))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Cycle_layout (target, value) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| `Previous -> \"previous-layout\"),"
+        ]
+      }
+    ],
+    "when": "direction is `Previous"
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.move_pane",
+    "command": "move-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.move_pane"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let move_pane ?size pane ~beside ~direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Move_pane { pane; beside; direction; size })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Move_pane { pane = target; beside; direction = side; size = extent } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"move-pane\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.swap_panes",
+    "command": "swap-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.swap_panes pane other)"
+        ],
+        "in": "Libtmux_eio.Client.swap_panes"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let swap_panes pane other = Command.Mutate (Swap_panes (pane, other))"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let swap_panes pane other = Command.Mutate (Swap_panes (pane, other))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Swap_panes (target, other) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "(\"swap-pane\", [ \"-d\"; \"-s\"; pane c target; \"-t\"; pane c other ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.rotate_panes",
+    "command": "rotate-window",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.rotate_panes window direction)"
+        ],
+        "in": "Libtmux_eio.Client.rotate_panes"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let rotate_panes window direction ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Rotate_panes (window, direction))"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Rotate_panes (target, value) ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"rotate-window\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.zoom_pane",
+    "command": "resize-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.zoom_pane pane)"
+        ],
+        "in": "Libtmux_eio.Client.zoom_pane"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let zoom_pane pane = Command.Mutate (Zoom_pane pane)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let zoom_pane pane = Command.Mutate (Zoom_pane pane)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Zoom_pane target -> (\"resize-pane\", [ \"-Z\"; \"-t\"; pane c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Zoom_pane target -> (\"resize-pane\", [ \"-Z\"; \"-t\"; pane c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.respawn_pane",
+    "command": "respawn-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection"
+        ],
+        "in": "Libtmux_eio.Client.respawn_pane"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let respawn_pane ?(kill_running = false) pane spawn ="
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "Command.Mutate (Respawn_pane { pane; spawn; kill_running })"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Respawn_pane { pane = target; spawn = spec; kill_running } ->"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "( \"respawn-pane\","
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.clear_history",
+    "command": "clear-history",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "C.no_output c ~acknowledged name args"
+        ]
+      },
+      {
+        "at": "eio/generated_operations.ml",
+        "has": [
+          "Client.run connection (Libtmux.Operations.clear_history pane)"
+        ],
+        "in": "Libtmux_eio.Client.clear_history"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "include Generated_operations.Make (struct"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let clear_history pane = Command.Mutate (Clear_history pane)"
+        ]
+      },
+      {
+        "at": "lib/commands.ml",
+        "has": [
+          "let clear_history pane = Command.Mutate (Clear_history pane)"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Clear_history target -> (\"clear-history\", [ \"-t\"; pane c target ])"
+        ]
+      },
+      {
+        "at": "unix/command_encoding.ml",
+        "has": [
+          "| Clear_history target -> (\"clear-history\", [ \"-t\"; pane c target ])"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture",
+    "command": "list-sessions",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/acquisition.ml",
+        "has": [
+          "metadata client \"list-sessions\" []"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let capture t = run t (Operations.capture ())"
+        ],
+        "in": "Libtmux_eio.Client.capture"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture -> Acquisition.snapshot c"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture",
+    "command": "list-windows",
+    "scope": "server",
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/acquisition.ml",
+        "has": [
+          "metadata client \"list-windows\" [ \"-a\" ]"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let capture t = run t (Operations.capture ())"
+        ],
+        "in": "Libtmux_eio.Client.capture"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture -> Acquisition.snapshot c"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture",
+    "command": "list-panes",
+    "scope": "server",
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/acquisition.ml",
+        "has": [
+          "metadata client \"list-panes\" [ \"-a\" ]"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let capture t = run t (Operations.capture ())"
+        ],
+        "in": "Libtmux_eio.Client.capture"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture -> Acquisition.snapshot c"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture",
+    "command": "list-clients",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/acquisition.ml",
+        "has": [
+          "metadata client \"list-clients\" []"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let capture t = run t (Operations.capture ())"
+        ],
+        "in": "Libtmux_eio.Client.capture"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "| Capture -> Acquisition.snapshot c"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture_text",
+    "command": "capture-pane",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "no_output client \"capture-pane\""
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "run t (Operations.capture_text ?scratch_dir pane ~start ~end_)"
+        ],
+        "in": "Libtmux_eio.Client.capture_text"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture_text",
+    "command": "list-buffers",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "metadata client \"list-buffers\""
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "run t (Operations.capture_text ?scratch_dir pane ~start ~end_)"
+        ],
+        "in": "Libtmux_eio.Client.capture_text"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ],
+    "incidental": true
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture_text",
+    "command": "save-buffer",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "no_output client \"save-buffer\" [ \"-b\"; buffer; file.path ];"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "run t (Operations.capture_text ?scratch_dir pane ~start ~end_)"
+        ],
+        "in": "Libtmux_eio.Client.capture_text"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ],
+    "incidental": true
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture_text",
+    "command": "delete-buffer",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "no_output client \"delete-buffer\" [ \"-b\"; buffer ];"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "run t (Operations.capture_text ?scratch_dir pane ~start ~end_)"
+        ],
+        "in": "Libtmux_eio.Client.capture_text"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ],
+    "incidental": true,
+    "when": "while the connection remains open"
+  },
+  {
+    "port": "ocaml",
+    "symbol": "Libtmux_eio.Client.capture_text",
+    "command": "show-hooks",
+    "scope": null,
+    "why": "The client executes the typed operation through the backend engine; the constructor and encoder select this tmux command.",
+    "evidence": [
+      {
+        "at": "unix/rendered.ml",
+        "has": [
+          "let body = request client \"show-hooks\" arguments in"
+        ]
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "run t (Operations.capture_text ?scratch_dir pane ~start ~end_)"
+        ],
+        "in": "Libtmux_eio.Client.capture_text"
+      },
+      {
+        "at": "eio/libtmux_eio.ml",
+        "has": [
+          "let run t command = Result.bind (submit t command) await"
+        ]
+      },
+      {
+        "at": "unix/engine.ml",
+        "has": [
+          "Rendered.capture ~scratch_dir c pane ~start ~end_"
+        ]
+      }
+    ],
+    "incidental": true
+  }
+]
