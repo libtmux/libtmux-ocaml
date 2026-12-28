@@ -738,7 +738,7 @@ sibling [language ports](https://github.com/libtmux), and
 [unix-swap-panes]: https://libtmux.org/ocaml/reference/libtmux_unix-client-swap_panes/
 [unix-switch-client]: https://libtmux.org/ocaml/reference/libtmux_unix-client-switch_client_at/
 [unix-detach-client]: https://libtmux.org/ocaml/reference/libtmux_unix-client-request_detach_client_at/
-[unix-private-daemon]: https://libtmux.org/ocaml/reference/libtmux_unix/#val-with_private_daemon
-[eio-private-daemon]: https://libtmux.org/ocaml/reference/libtmux_eio/#val-with_private_daemon
+[unix-private-daemon]: https://libtmux.org/ocaml/reference/libtmux_unix-with_private_daemon/
+[eio-private-daemon]: https://libtmux.org/ocaml/reference/libtmux_eio-with_private_daemon/
 [unix-kill-server]: https://libtmux.org/ocaml/reference/libtmux_unix-client-kill_server/
-[unix-bootstrap]: https://libtmux.org/ocaml/reference/libtmux_unix-workspace-submit_bootstrap/
+[unix-bootstrap]: https://libtmux.org/ocaml/workspace/reference/libtmux_unix-workspace-submit_bootstrap/
