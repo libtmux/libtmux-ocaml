@@ -1,0 +1,43 @@
+{
+  "repo": "libtmux/libtmux-ocaml",
+  "revision": "bd058a4fb00dc1661b361778cfcb1dc6fb3326b3",
+  "distributions": [
+    {
+      "name": "libtmux",
+      "manifest": "libtmux.opam",
+      "repo": "libtmux/libtmux-ocaml",
+      "revision": "bd058a4fb00dc1661b361778cfcb1dc6fb3326b3"
+    },
+    {
+      "name": "libtmux-eio",
+      "manifest": "libtmux-eio.opam",
+      "repo": "libtmux/libtmux-ocaml",
+      "revision": "bd058a4fb00dc1661b361778cfcb1dc6fb3326b3"
+    },
+    {
+      "name": "libtmux-json",
+      "manifest": "libtmux-json.opam",
+      "repo": "libtmux/libtmux-ocaml",
+      "revision": "bd058a4fb00dc1661b361778cfcb1dc6fb3326b3"
+    },
+    {
+      "name": "libtmux-unix",
+      "manifest": "libtmux-unix.opam",
+      "repo": "libtmux/libtmux-ocaml",
+      "revision": "bd058a4fb00dc1661b361778cfcb1dc6fb3326b3"
+    },
+    {
+      "name": "libtmux-workspace",
+      "manifest": "libtmux-workspace.opam",
+      "repo": "libtmux/libtmux-ocaml",
+      "revision": "bd058a4fb00dc1661b361778cfcb1dc6fb3326b3"
+    },
+    {
+      "name": "libtmux-workspace-cli",
+      "manifest": "libtmux-workspace-cli.opam",
+      "repo": "libtmux/libtmux-ocaml",
+      "revision": "bd058a4fb00dc1661b361778cfcb1dc6fb3326b3"
+    }
+  ],
+  "units": []
+}
