@@ -1,0 +1,186 @@
+[
+  {
+    "port": "ocaml",
+    "name": "raw",
+    "why": "Writes the supplied tmux command to the bound control client and waits for its reply.",
+    "evidence": [
+      {
+        "at": "unix/connection.ml",
+        "has": [
+          "let raw "
+        ],
+        "reaches": [
+          {
+            "at": "unix/connection.ml",
+            "has": [
+              "Runtime_io.write"
+            ],
+            "calls": "write",
+            "on": "runtime_io.ml",
+            "within": "raw"
+          },
+          {
+            "at": "unix/runtime_io.ml",
+            "has": [
+              "loop 0"
+            ],
+            "calls": "loop"
+          },
+          {
+            "at": "unix/runtime_io.ml",
+            "has": [
+              "Unix.write_substring"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "name": "request",
+    "why": "Writes the supplied tmux command to the bound control client and waits for its reply.",
+    "evidence": [
+      {
+        "at": "unix/connection.ml",
+        "has": [
+          "let request "
+        ],
+        "reaches": [
+          {
+            "at": "unix/connection.ml",
+            "has": [
+              "raw t.lane"
+            ],
+            "calls": "raw"
+          },
+          {
+            "at": "unix/connection.ml",
+            "has": [
+              "Runtime_io.write"
+            ],
+            "calls": "write",
+            "on": "runtime_io.ml",
+            "within": "raw"
+          },
+          {
+            "at": "unix/runtime_io.ml",
+            "has": [
+              "loop 0"
+            ],
+            "calls": "loop"
+          },
+          {
+            "at": "unix/runtime_io.ml",
+            "has": [
+              "Unix.write_substring"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "name": "metadata",
+    "why": "Writes the supplied tmux command to the bound control client and waits for its reply.",
+    "evidence": [
+      {
+        "at": "unix/connection.ml",
+        "has": [
+          "let metadata "
+        ],
+        "reaches": [
+          {
+            "at": "unix/connection.ml",
+            "has": [
+              "request t name"
+            ],
+            "calls": "request"
+          },
+          {
+            "at": "unix/connection.ml",
+            "has": [
+              "raw t.lane"
+            ],
+            "calls": "raw"
+          },
+          {
+            "at": "unix/connection.ml",
+            "has": [
+              "Runtime_io.write"
+            ],
+            "calls": "write",
+            "on": "runtime_io.ml",
+            "within": "raw"
+          },
+          {
+            "at": "unix/runtime_io.ml",
+            "has": [
+              "loop 0"
+            ],
+            "calls": "loop"
+          },
+          {
+            "at": "unix/runtime_io.ml",
+            "has": [
+              "Unix.write_substring"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "port": "ocaml",
+    "name": "no_output",
+    "why": "Writes the supplied tmux command to the bound control client and waits for its reply.",
+    "evidence": [
+      {
+        "at": "unix/connection.ml",
+        "has": [
+          "let no_output "
+        ],
+        "reaches": [
+          {
+            "at": "unix/connection.ml",
+            "has": [
+              "request t"
+            ],
+            "calls": "request",
+            "within": "no_output"
+          },
+          {
+            "at": "unix/connection.ml",
+            "has": [
+              "raw t.lane"
+            ],
+            "calls": "raw"
+          },
+          {
+            "at": "unix/connection.ml",
+            "has": [
+              "Runtime_io.write"
+            ],
+            "calls": "write",
+            "on": "runtime_io.ml",
+            "within": "raw"
+          },
+          {
+            "at": "unix/runtime_io.ml",
+            "has": [
+              "loop 0"
+            ],
+            "calls": "loop"
+          },
+          {
+            "at": "unix/runtime_io.ml",
+            "has": [
+              "Unix.write_substring"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]
