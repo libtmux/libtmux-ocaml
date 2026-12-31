@@ -689,11 +689,11 @@ module Program : sig
   val wait :
     ?timeout:float -> t -> (Libtmux.Program.exit, Libtmux.Error.t) result
   (** Wait until the program has ended and tmux has closed its terminal, then
-      return how it ended. The wait follows the program's process, not a timer,
-      and then reads the exit from tmux. [timeout] defaults to one second; when
-      it passes the result is {!Libtmux.Error.Deadline_exceeded} and the program
-      keeps running, so wait again or {!stop} it. Cancelling the calling fiber
-      raises Eio's cancellation and leaves the program as it is. A known exit is
+      return how it ended. The wait follows the program's process and then reads
+      the exit from tmux. [timeout] defaults to one second; when it passes the
+      result is {!Libtmux.Error.Deadline_exceeded} and the program keeps
+      running, so wait again or {!stop} it. Cancelling the calling fiber raises
+      Eio's cancellation and leaves the program as it is. A known exit is
       returned again without I/O, including after {!stop}. A pane that something
       else removed has no exit to read: the result is
       {!Libtmux.Error.No_such_entity}. *)

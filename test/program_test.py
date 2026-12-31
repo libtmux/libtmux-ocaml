@@ -169,8 +169,7 @@ def ran(fixture: TmuxFixture, backend: str) -> None:
         ],
         env=fixture.environment,
         capture_output=True,
-        # A bound, not a target: the peer starts eleven programs, two of
-        # them Python.
+        # Bounds every program the peer starts, two of them Python.
         timeout=10,
         check=False,
     )

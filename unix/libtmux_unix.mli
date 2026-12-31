@@ -980,10 +980,10 @@ module Program : sig
     t ->
     (Libtmux.Program.exit, Libtmux.Error.t) result
   (** Wait until the program has ended and tmux has closed its terminal, then
-      return how it ended. The wait follows the program's process, not a timer,
-      and then reads the exit from tmux. [timeout] defaults to one second; when
-      it passes the result is {!Libtmux.Error.Deadline_exceeded} and the program
-      keeps running, so wait again or {!stop} it. Cancelling [cancel] raises
+      return how it ended. The wait follows the program's process and then reads
+      the exit from tmux. [timeout] defaults to one second; when it passes the
+      result is {!Libtmux.Error.Deadline_exceeded} and the program keeps
+      running, so wait again or {!stop} it. Cancelling [cancel] raises
       {!Cancellation.Cancelled} and leaves the program as it is. A known exit is
       returned again without I/O, including after {!stop}. A pane that something
       else removed has no exit to read: the result is
