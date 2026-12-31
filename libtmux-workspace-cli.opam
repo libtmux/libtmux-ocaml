@@ -18,9 +18,9 @@ depends: [
   "libtmux-eio" {= version}
   "libtmux-unix" {= version}
   "eio_main" {= "1.7"}
-  "cmdliner" {= "2.1.1"}
+  "cmdliner" {= "2.1.2"}
   "cstruct" {= "6.3.0"}
-  "optint" {= "0.3.0"}
+  "optint" {= "0.3.1"}
 ]
 build: [
   ["dune" "build" "-p" name "-j" jobs "@install"]
