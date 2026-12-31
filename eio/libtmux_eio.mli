@@ -638,11 +638,11 @@ end
     written. The end of that output can be missing from the screen when the
     program exits right after writing it: tmux closes the terminal when it
     collects the program. This happens on every tmux release it was measured on,
-    3.7 through 3.8; before 3.7 a large output loses its end in most runs, which
-    is why an older daemon is refused. A program whose last output matters stays
-    until that output is on the screen. The exit status and signal are exact.
-    They are those of the process tmux started: a program that leaves a child
-    behind is finished when that first process is. *)
+    3.7 through 3.8; before 3.7 a large output often loses its end, which is why
+    an older daemon is refused. A program whose last output matters stays until
+    that output is on the screen. The exit status and signal are exact. They are
+    those of the process tmux started: a program that leaves a child behind is
+    finished when that first process is. *)
 module Program : sig
   type t
   (** One started program and the pane it runs in. The handle belongs to the

@@ -113,17 +113,22 @@ they send a command, so nothing is created. The `program-argv` and
 release, and the refusal reads those entries. An older tmux is refused for
 two reasons, and this library works around neither:
 
-- Through 3.6b a pane tmux keeps loses the end of a large output in most runs.
+- Through 3.6b a pane tmux keeps often loses the end of a large output.
   Before it closes the terminal of a program it collected, tmux looks for
   pending bytes only where the pane has a pipe open
   ([`window_pane_destroy_ready`](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384));
   from 3.7 it
   [looks on every pane](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384).
-  Through `Program.start`, `wait` and `screen` of the blocking client, a
-  program that printed the numbers 1 to 5000 and exited with status 7 lost the
-  end in 43 of 60 runs on 3.6b and in none of 60 on 3.7; the status was 7 in
-  every run
+  The table counts how often a program that prints the numbers 1 to 5000 and
+  exits with status 7 lost the end in 200 runs, each started and read with the
+  commands `Program` sends, on one loaded Linux machine. The counts move with
+  the load; the status was 7 in every run
   ([libtmux/central issue 35](https://github.com/libtmux/central/issues/35)).
+
+  | tmux | 3.3a | 3.4 | 3.5a | 3.6 | 3.6b | 3.7 | 3.7c | 3.8 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | end missing | 99 | 141 | 98 | 124 | 165 | 2 | 2 | 2 |
+
 - A tmux older than 3.6 can report a finished program as still running
   ([libtmux/central issue 38](https://github.com/libtmux/central/issues/38)).
 

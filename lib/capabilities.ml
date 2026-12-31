@@ -17,8 +17,8 @@ type t = {
 let floor =
   match Option_catalog.versions with release :: _ -> release | [] -> ""
 
-(* A release of that list. Older ones lose the end of a large output in most
-   runs, and those before 3.6 can report a finished program as still running;
+(* A release of that list. Older ones often lose the end of a large output, and
+   those before 3.6 can report a finished program as still running;
    docs/compatibility.md gives the measurement. *)
 let program_since = "3.7"
 
