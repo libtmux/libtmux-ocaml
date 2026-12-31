@@ -3,3 +3,8 @@
  (modules api_export api_doc)
  (libraries compiler-libs.common yojson odoc-parser)
  (enabled_if (= %{env:LIBTMUX_API_EXPORT=0} 1)))
+
+(executable
+ (name capabilities_manifest)
+ (modules capabilities_manifest)
+ (libraries libtmux))

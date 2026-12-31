@@ -22,5 +22,5 @@ Closes #
 ### 3. Verification and tool disclosure
 
 - Checks run (plus production-only revert check for behavioral fixes, and `tmux -V` tested, or `N/A`):
-- Capability or workaround files updated (`catalog/releases.json`, `examples/showcase.json`, or `None`):
+- Capability or workaround files updated (`capabilities.json`, `catalog/releases.json`, `examples/showcase.json`, or `None`):
 - Tool use:

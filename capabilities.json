@@ -1,0 +1,84 @@
+{
+  "schema": "libtmux-capabilities/1",
+  "port": "ocaml",
+  "floor": {
+    "minimum": "3.3a"
+  },
+  "capabilities": [
+    {
+      "id": "program-argv",
+      "name": "Literal program arguments",
+      "summary": "Start a program in a pane from an executable and literal arguments that no shell reads.",
+      "since": "3.3a",
+      "handling": "refuse",
+      "error": "Libtmux.Error.t.Unsupported_version",
+      "apis": [
+        "Libtmux_unix.Program.start",
+        "Libtmux_unix.Program.with_",
+        "Libtmux_eio.Program.start",
+        "Libtmux_eio.Program.with_"
+      ],
+      "commands": [
+        {
+          "command": "respawn-pane",
+          "flags": [
+            "-k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "program-owned",
+      "name": "Owned terminal programs",
+      "summary": "Start a program in a pane the call creates, wait for its exit status or signal, read its final screen, stop it and remove the pane.",
+      "since": "3.3a",
+      "handling": "refuse",
+      "error": "Libtmux.Error.t.Unsupported_version",
+      "apis": [
+        "Libtmux_unix.Program.start",
+        "Libtmux_unix.Program.wait",
+        "Libtmux_unix.Program.screen",
+        "Libtmux_unix.Program.stop",
+        "Libtmux_unix.Program.with_",
+        "Libtmux_eio.Program.start",
+        "Libtmux_eio.Program.wait",
+        "Libtmux_eio.Program.screen",
+        "Libtmux_eio.Program.stop",
+        "Libtmux_eio.Program.with_"
+      ],
+      "commands": [
+        {
+          "command": "new-window",
+          "flags": [
+            "-d",
+            "-P",
+            "-F"
+          ]
+        },
+        {
+          "command": "set-option",
+          "flags": [
+            "-p"
+          ]
+        },
+        {
+          "command": "respawn-pane",
+          "flags": [
+            "-k"
+          ]
+        },
+        {
+          "command": "display-message",
+          "flags": [
+            "-p",
+            "-F"
+          ]
+        },
+        {
+          "command": "kill-pane"
+        }
+      ]
+    }
+  ],
+  "workarounds": []
+}
