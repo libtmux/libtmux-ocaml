@@ -88,6 +88,14 @@ def listed(fixture: TmuxFixture) -> tuple[bytes, bytes, bytes]:
     )
 
 
+def numbered(fixture: TmuxFixture) -> int:
+    """Create and remove a window; tmux never uses a window number twice."""
+    made = fixture.command("new-window", "-d", "-P", "-F", "#{window_id}", "cat")
+    window = made.stdout.decode().strip()
+    fixture.command("kill-window", "-t", window)
+    return int(window[1:])
+
+
 def refused(
     fixture: TmuxFixture,
     backend: str,
@@ -95,6 +103,7 @@ def refused(
     release: str,
     environment: dict[str, str],
 ) -> list[str]:
+    before = numbered(fixture)
     result = subprocess.run(
         [str(peer), binary, str(fixture.socket), backend, "refused", ""],
         env=environment,
@@ -109,6 +118,8 @@ def refused(
     ]
     assert result.stdout.decode().splitlines() == lines, result.stdout
     assert listed(fixture) == UNTOUCHED
+    made = numbered(fixture) - before - 1
+    assert made == 0, f"refused calls made {made} windows"
     return lines
 
 
@@ -238,9 +249,9 @@ def ran(fixture: TmuxFixture, backend: str) -> None:
 for binary in test_tmux_binaries():
     with TmuxFixture(binary) as hooked:
         release = hooked.command("-V").stdout.decode().split()[-1]
-        numbered = re.fullmatch(r"(\d+)\.(\d+)([a-z]?)", release)
-        assert numbered, release
-        supported = (int(numbered[1]), int(numbered[2]), numbered[3]) >= SINCE
+        parts = re.fullmatch(r"(\d+)\.(\d+)([a-z]?)", release)
+        assert parts, release
+        supported = (int(parts[1]), int(parts[2]), parts[3]) >= SINCE
         gone_by = abandoned(hooked) if supported else None
         documented(hooked, release, supported)
         for backend in ["unix", "eio"]:
