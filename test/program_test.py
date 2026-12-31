@@ -81,7 +81,7 @@ def refused(
 def abandoned(fixture: TmuxFixture) -> float:
     """Start a program where a hook fails the creation; return when its window must be gone."""
     fixture.command("set-hook", "-g", "after-new-window", "select-pane -t %4294967294")
-    for backend in ["unix", "eio"]:
+    for number, backend in enumerate(["unix", "eio"], start=1):
         result = subprocess.run(
             [
                 str(peer),
@@ -98,8 +98,9 @@ def abandoned(fixture: TmuxFixture) -> float:
         )
         assert result.returncode == 0, (fixture.binary, backend, result.stderr)
         assert result.stdout == b"Program.start: outcome unknown\n", result.stdout
-    # tmux made both windows, and neither caller holds one.
-    assert len(listed(fixture)[1].splitlines()) == 3, listed(fixture)
+        # tmux made the window, and the caller holds nothing that names it.
+        made = f"fixture @{number} %{number} 0".encode()
+        assert made in listed(fixture)[1].splitlines(), listed(fixture)
     return time.monotonic() + 8 * ABANDONED_TIMEOUT + 2
 
 
