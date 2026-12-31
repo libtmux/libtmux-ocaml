@@ -35,6 +35,10 @@ EXPECTED = [
     "scope: pane removed on return and on exception",
     "stopped after cancelled wait: signal 15",
     "cancellation: program kept, scope removed",
+    "NUL in an argument: invalid input",
+    "too many arguments: program arguments limited to 4096",
+    "too many variables: spawn environment limited to 256",
+    "refused starts: windows created: 0",
     "cleanup: every program pane is gone, the session remains",
 ]
 

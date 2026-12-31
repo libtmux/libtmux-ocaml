@@ -203,30 +203,31 @@ let prepare : type a. C.t -> a Command.t -> (string * string list) option =
     creation ->
       Some (Command_encoding.create connection creation)
 
+(* The bytes a command takes on the wire, or the reason tmux's command line
+   cannot carry it. *)
+let encoded name args =
+  ignore
+    (List.fold_left
+       (fun size arg ->
+         if String.length arg > 1_048_576 - size then
+           fail
+             (Error.Capacity { resource = "command bytes"; limit = 1_048_576 });
+         size + String.length arg)
+       0 args);
+  match C.P.Command.render name args with
+  | Ok text -> String.length text + 160
+  | Error (C.P.Malformed message) -> fail (Error.Invalid_input message)
+  | Error (C.P.Limit _) ->
+      fail
+        (Error.Capacity
+           { resource = "encoded command bytes"; limit = 1_048_576 })
+
 let admit client command =
   C.owner client.connection;
   if client.connection.closed then fail Error.Closed;
   let wire = prepare client.connection command in
   let bytes =
-    match wire with
-    | None -> 512
-    | Some (name, args) -> (
-        ignore
-          (List.fold_left
-             (fun size arg ->
-               if String.length arg > 1_048_576 - size then
-                 fail
-                   (Error.Capacity
-                      { resource = "command bytes"; limit = 1_048_576 });
-               size + String.length arg)
-             0 args);
-        match C.P.Command.render name args with
-        | Ok text -> String.length text + 160
-        | Error (C.P.Malformed message) -> fail (Error.Invalid_input message)
-        | Error (C.P.Limit _) ->
-            fail
-              (Error.Capacity
-                 { resource = "encoded command bytes"; limit = 1_048_576 }))
+    match wire with None -> 512 | Some (name, args) -> encoded name args
   in
   if client.admitted >= 64 then
     fail (Error.Capacity { resource = "admitted commands"; limit = 64 });

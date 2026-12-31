@@ -10,6 +10,7 @@ type 'p backend = {
     string list ->
     ('p, Error.t) result;
   pane : 'p -> Pane.target;
+  window : 'p -> Window.target;
   wait : ?timeout:float -> 'p -> (Program.exit, Error.t) result;
   screen : 'p -> (Captured_text.t, Error.t) result;
   stop : ?grace:float -> 'p -> (Program.exit, Error.t) result;
@@ -155,6 +156,15 @@ let exercise backend ~binary ~socket ~script ~root =
   assert (gone scoped);
   print_endline "cancellation: program kept, scope removed";
 
+  (* tmux numbers windows in order, so two programs around the refused starts
+     show whether one of those cost the session a window. *)
+  let numbered () =
+    let program = start "/bin/cat" [] in
+    ignore (get (backend.stop program));
+    let id = Window.Id.to_string (Window.Target.id (backend.window program)) in
+    int_of_string (String.sub id 1 (String.length id - 1))
+  in
+  let before = numbered () in
   List.iter
     (fun (cwd, program) ->
       assert (
@@ -162,6 +172,26 @@ let exercise backend ~binary ~socket ~script ~root =
         | Error (Error.Invalid_input _) -> true
         | Ok _ | Error _ -> false))
     [ (None, ""); (None, "-x"); (Some "relative", "/bin/cat") ];
+  List.iter
+    (fun (label, environment, args) ->
+      print_endline
+        (label ^ ": "
+        ^
+        match backend.start ~environment ~session ~program:"/bin/cat" args with
+        | Error (Error.Invalid_input _) -> "invalid input"
+        | Error (Error.Capacity { resource; limit }) ->
+            Printf.sprintf "%s limited to %d" resource limit
+        | Error error -> failwith (Format.asprintf "%a" Error.pp error)
+        | Ok _ -> failwith "started"))
+    [
+      ("NUL in an argument", [], [ "a\000b" ]);
+      ("too many arguments", [], List.init 4097 (fun _ -> "x"));
+      ( "too many variables",
+        List.init 257 (fun index -> ("V" ^ Int.to_string index, "")),
+        [] );
+    ];
+  let created = numbered () - before - 1 in
+  print_endline ("refused starts: windows created: " ^ Int.to_string created);
   let final = capture () in
   assert (Iarray.length (Snapshot.panes final) = 1);
   assert (Iarray.length (Snapshot.windows final) = 1);
@@ -301,6 +331,7 @@ let () =
                   U.Program.start ?cwd ?environment client ~session ~program
                     args);
               pane = U.Program.pane;
+              window = U.Program.window;
               wait = (fun ?timeout program -> U.Program.wait ?timeout program);
               screen =
                 (fun program -> U.Program.screen ~scratch_dir:root program);
@@ -336,6 +367,7 @@ let () =
                   E.Program.start ?cwd ?environment client ~session ~program
                     args);
               pane = E.Program.pane;
+              window = E.Program.window;
               wait = (fun ?timeout program -> E.Program.wait ?timeout program);
               screen =
                 (fun program -> E.Program.screen ~scratch_dir:root program);

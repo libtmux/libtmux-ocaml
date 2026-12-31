@@ -60,7 +60,12 @@ let start backend ?cwd ?environment ~session ~program args =
         fail (Error.Unsupported_version backend.version))
     [ Capabilities.program_argv; Capabilities.program_owned ];
   let spawn = Spawn.make ?cwd ?environment (Exec { program; args }) in
-  ignore (Command_encoding.spawn spawn);
+  let flags, argv = Command_encoding.spawn spawn in
+  (* The longest respawn this program can become, refused here as its
+     admission would be, while there is no window to remove. *)
+  ignore
+    (Engine.encoded "respawn-pane"
+       ([ "-t"; "%4294967295"; "-k" ] @ flags @ ("--" :: argv)));
   (* [start] makes four exchanges, each bounded by the timeout. *)
   let seconds =
     Float.to_int (Float.min 86_400. (Float.ceil (8. *. backend.timeout)))

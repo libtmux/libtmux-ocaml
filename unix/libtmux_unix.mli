@@ -956,15 +956,17 @@ module Program : sig
 
       The pane is created first and told to keep its exit, and only then is the
       program started in it, so a program that exits at once is still observed.
-      An invalid program, directory or environment returns
-      {!Libtmux.Error.Invalid_input}, and a daemon older than tmux 3.6 returns
-      {!Libtmux.Error.Unsupported_version}; neither creates a window. A later
-      failure removes the window before it returns. A failure that closes the
-      client cannot, such as the {!Libtmux.Error.Outcome_unknown} a failing hook
-      of the daemon gives. A window tmux created without the client learning of
-      it then closes by itself within eight exchange timeouts, unless
-      [remain-on-exit] keeps new windows there; capture again to find a window
-      left at a later step. *)
+      An invalid program, directory or environment, or a NUL byte in an
+      argument, returns {!Libtmux.Error.Invalid_input}. More than 4096
+      arguments, more than 256 environment entries or a command over 1 MiB
+      returns {!Libtmux.Error.Capacity}, and a daemon older than tmux 3.6
+      returns {!Libtmux.Error.Unsupported_version}. None of these creates a
+      window. A later failure removes the window before it returns. A failure
+      that closes the client cannot, such as the
+      {!Libtmux.Error.Outcome_unknown} a failing hook of the daemon gives. A
+      window tmux created without the client learning of it then closes by
+      itself within eight exchange timeouts, unless [remain-on-exit] keeps new
+      windows there; capture again to find a window left at a later step. *)
 
   val pane : t -> Libtmux.Pane.target
   (** The program's pane, without I/O. It stays valid until {!stop}. *)
