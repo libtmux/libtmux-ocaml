@@ -106,7 +106,9 @@ that closes the client cannot, such as the unknown outcome a failing
 exchange timeouts, unless `remain-on-exit` keeps new windows on that daemon.
 
 - `Program.wait` follows the program's process and returns `Exited status` or
-  `Signaled signal`. A timeout leaves the program running.
+  `Signaled signal`. A timeout leaves the program running. tmux reports a
+  program it could not execute as an exit too: status 1 when arguments were
+  given, and 127 for a missing program started alone.
 - `Program.screen` reads the visible rows of the program's pane; after `wait`
   that is the final screen. Standard output and standard error are merged and
   rendered there, and rows that scrolled away are not included. The end of the

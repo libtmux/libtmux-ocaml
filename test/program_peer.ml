@@ -86,6 +86,15 @@ let exercise backend ~binary ~socket ~script ~root =
   report "program alone" (get (backend.wait ~timeout:5. program));
   ignore (get (backend.stop program));
 
+  (* tmux reports a program it could not execute as an exit like any other. *)
+  let missing = Filename.concat root "missing" in
+  let program = start missing [ "argument" ] in
+  report "missing executable" (get (backend.wait program));
+  ignore (get (backend.stop program));
+  let program = start missing [] in
+  report "missing executable alone" (get (backend.wait program));
+  ignore (get (backend.stop program));
+
   let program = start "/bin/cat" [] in
   assert (backend.wait ~timeout:0.05 program = Error Error.Deadline_exceeded);
   report "stopped while running" (get (backend.stop program));
