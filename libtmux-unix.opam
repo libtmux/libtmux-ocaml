@@ -14,7 +14,7 @@ depends: [
   "dune" {= "3.25.0"}
   "libtmux" {= version}
   "libtmux-workspace" {= version}
-  "alcotest" {with-test & = "1.9.1"}
+  "alcotest" {with-test & = "1.10.2"}
   "qcheck-core" {with-test & = "0.91"}
   "odoc" {with-doc & = "3.2.2"}
 ]

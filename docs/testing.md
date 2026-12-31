@@ -44,7 +44,7 @@ $ LIBTMUX_TEST_TMUX=/path/to/tmux \
 ```
 
 The [CI workflow](../.github/workflows/ocaml.yml) uses exactly OCaml 5.5.2,
-Alcotest 1.9.1, `ppx_expect` v0.17.3 and QCheck 0.91. It checks authored manifests,
+Alcotest 1.10.2, `ppx_expect` v0.17.3 and QCheck 0.91. It checks authored manifests,
 builds/odoc, generated files, formatting, unit/expect/property cases, and two
 native release cells: tmux 3.3a (oldest supported) and 3.8 (newest stable).
 Every intermediate release remains supported. Pure assertions check version
@@ -71,7 +71,7 @@ success, failure and cancellation.
 
 The APIs and testing styles follow the primary documentation for
 [setup-ocaml](https://github.com/ocaml/setup-ocaml/tree/ff66428f72b64472e749b22e0ad4dded4b2ddca6),
-[Alcotest](https://github.com/mirage/alcotest/tree/1.9.1),
+[Alcotest](https://github.com/mirage/alcotest/tree/1.10.2),
 [ppx_expect](https://github.com/janestreet/ppx_expect/tree/v0.17.3), and
 [Dune tests](https://dune.readthedocs.io/en/stable/tests.html).
 

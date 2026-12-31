@@ -15,7 +15,7 @@ dev-repo: "git+https://github.com/libtmux/libtmux-ocaml.git"
 depends: [
   "ocaml" {= "5.5.2"}
   "dune" {= "3.25.0"}
-  "alcotest" {with-test & = "1.9.1"}
+  "alcotest" {with-test & = "1.10.2"}
   "qcheck-core" {with-test & = "0.91"}
   "ppx_expect" {with-test & = "v0.17.3"}
   "ocamlfind" {with-test}

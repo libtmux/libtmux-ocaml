@@ -17,7 +17,7 @@ depends: [
   "libtmux-workspace" {= version}
   "eio" {= "1.7"}
   "eio_main" {with-test & = "1.7"}
-  "alcotest" {with-test & = "1.9.1"}
+  "alcotest" {with-test & = "1.10.2"}
   "odoc" {with-doc & = "3.2.2"}
 ]
 build: [
