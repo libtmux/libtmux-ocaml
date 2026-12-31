@@ -3,6 +3,7 @@
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
 from support.tmux_fixture import TmuxFixture, test_tmux_binaries
@@ -14,6 +15,8 @@ standin = build / "tmux_standin.exe"
 SINCE = (3, 6, "")
 BELOW_SINCE = "3.5a"
 UNTOUCHED = (b"$0 fixture\n", b"fixture @0 %0 0\n", b"")
+# The exchange timeout of the client whose window creation a hook fails.
+ABANDONED_TIMEOUT = 0.25
 ARGUMENTS = ["a b", "$HOME", "", "semi;", ";", "#{pid}", "-x"]
 EXPECTED = [
     "exits at once: exited 7",
@@ -64,6 +67,31 @@ def refused(
     assert result.stdout.decode().splitlines() == lines, result.stdout
     assert listed(fixture) == UNTOUCHED
     return lines
+
+
+def abandoned(fixture: TmuxFixture) -> float:
+    """Start a program where a hook fails the creation; return when its window must be gone."""
+    fixture.command("set-hook", "-g", "after-new-window", "select-pane -t %4294967294")
+    for backend in ["unix", "eio"]:
+        result = subprocess.run(
+            [
+                str(peer),
+                fixture.binary,
+                str(fixture.socket),
+                backend,
+                "abandoned",
+                str(ABANDONED_TIMEOUT),
+            ],
+            env=fixture.environment,
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+        assert result.returncode == 0, (fixture.binary, backend, result.stderr)
+        assert result.stdout == b"Program.start: outcome unknown\n", result.stdout
+    # tmux made both windows, and neither caller holds one.
+    assert len(listed(fixture)[1].splitlines()) == 3, listed(fixture)
+    return time.monotonic() + 8 * ABANDONED_TIMEOUT + 2
 
 
 def ran(fixture: TmuxFixture, backend: str) -> None:
@@ -118,32 +146,41 @@ def ran(fixture: TmuxFixture, backend: str) -> None:
 
 
 for binary in test_tmux_binaries():
-    for backend in ["unix", "eio"]:
-        with TmuxFixture(binary) as fixture:
-            release = fixture.command("-V").stdout.decode().split()[-1]
-            numbered = re.fullmatch(r"(\d+)\.(\d+)([a-z]?)", release)
-            assert numbered, release
-            assert listed(fixture) == UNTOUCHED
-            outcome = "owned programs"
-            if (int(numbered[1]), int(numbered[2]), numbered[3]) < SINCE:
-                outcome += " refused"
-                lines = refused(
-                    fixture, backend, fixture.binary, release, fixture.environment
-                )
-            else:
-                ran(fixture, backend)
-                # The same daemon, reported as the newest release refused.
-                lines = EXPECTED + refused(
-                    fixture,
-                    backend,
-                    str(standin),
-                    BELOW_SINCE,
-                    dict(
-                        fixture.environment,
-                        LIBTMUX_STANDIN_TMUX=fixture.binary,
-                        LIBTMUX_STANDIN_VERSION=BELOW_SINCE,
-                    ),
-                )
-            for line in lines:
-                print(f"{release} {backend}: {line}")
-            print(f"PASS {release} {backend}: {outcome}")
+    with TmuxFixture(binary) as hooked:
+        release = hooked.command("-V").stdout.decode().split()[-1]
+        numbered = re.fullmatch(r"(\d+)\.(\d+)([a-z]?)", release)
+        assert numbered, release
+        supported = (int(numbered[1]), int(numbered[2]), numbered[3]) >= SINCE
+        gone_by = abandoned(hooked) if supported else None
+        for backend in ["unix", "eio"]:
+            with TmuxFixture(binary) as fixture:
+                assert listed(fixture) == UNTOUCHED
+                outcome = "owned programs"
+                if supported:
+                    ran(fixture, backend)
+                    # The same daemon, reported as the newest release refused.
+                    lines = EXPECTED + refused(
+                        fixture,
+                        backend,
+                        str(standin),
+                        BELOW_SINCE,
+                        dict(
+                            fixture.environment,
+                            LIBTMUX_STANDIN_TMUX=fixture.binary,
+                            LIBTMUX_STANDIN_VERSION=BELOW_SINCE,
+                        ),
+                    )
+                else:
+                    outcome += " refused"
+                    lines = refused(
+                        fixture, backend, fixture.binary, release, fixture.environment
+                    )
+                for line in lines:
+                    print(f"{release} {backend}: {line}")
+                print(f"PASS {release} {backend}: {outcome}")
+        if gone_by is not None:
+            # Nothing removes those windows but their own placeholders.
+            while listed(hooked) != UNTOUCHED:
+                assert time.monotonic() < gone_by, listed(hooked)
+                time.sleep(0.02)
+            print(f"PASS {release}: a window the caller never held closes by itself")

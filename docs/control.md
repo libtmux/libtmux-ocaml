@@ -100,6 +100,11 @@ observed. A program needs tmux 3.6 or newer: on an older daemon
 `Program.start` and `Program.with_` return `Error.Unsupported_version` and
 create nothing.
 
+A start that fails after tmux created the window removes the window. A failure
+that closes the client cannot, such as the unknown outcome a failing
+`after-new-window` hook gives. That window closes by itself within eight
+exchange timeouts, unless `remain-on-exit` keeps new windows on that daemon.
+
 - `Program.wait` follows the program's process and returns `Exited status` or
   `Signaled signal`. A timeout leaves the program running.
 - `Program.screen` reads the visible rows of the program's pane; after `wait`

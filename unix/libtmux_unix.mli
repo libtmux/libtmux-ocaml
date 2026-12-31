@@ -951,7 +951,12 @@ module Program : sig
       An invalid program, directory or environment returns
       {!Libtmux.Error.Invalid_input}, and a daemon older than tmux 3.6 returns
       {!Libtmux.Error.Unsupported_version}; neither creates a window. A later
-      failure removes the window before it returns. *)
+      failure removes the window before it returns. A failure that closes the
+      client cannot, such as the {!Libtmux.Error.Outcome_unknown} a failing hook
+      of the daemon gives. A window tmux created without the client learning of
+      it then closes by itself within eight exchange timeouts, unless
+      [remain-on-exit] keeps new windows there; capture again to find a window
+      left at a later step. *)
 
   val pane : t -> Libtmux.Pane.target
   (** The program's pane, without I/O. It stays valid until {!stop}. *)

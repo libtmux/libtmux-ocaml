@@ -21,10 +21,18 @@ type t = {
 let pane t = t.created.pane
 let window t = t.created.window
 
-(* Holds the new pane open until the pane keeps its exit; it reads a terminal
-   nothing types into. *)
-let placeholder =
-  Spawn.make (Exec { program = "/bin/sh"; args = [ "-c"; "read -r _" ] })
+(* Holds the new pane open until the pane keeps its exit, and ends by itself
+   after [seconds]: a window this client created without learning of it, or
+   could no longer remove, then closes. Where sleep(1) is missing it reads a
+   terminal nothing types into. *)
+let placeholder ~seconds =
+  Spawn.make
+    (Exec
+       {
+         program = "/bin/sh";
+         args =
+           [ "-c"; "sleep \"$1\" || read -r _"; "sh"; Int.to_string seconds ];
+       })
 
 let positive name value =
   if (not (Float.is_finite value)) || value <= 0. then
@@ -53,8 +61,14 @@ let start backend ?cwd ?environment ~session ~program args =
     [ Capabilities.program_argv; Capabilities.program_owned ];
   let spawn = Spawn.make ?cwd ?environment (Exec { program; args }) in
   ignore (Command_encoding.spawn spawn);
+  (* [start] makes four exchanges, each bounded by the timeout. *)
+  let seconds =
+    Float.to_int (Float.min 86_400. (Float.ceil (8. *. backend.timeout)))
+  in
   let created =
-    get (backend.run (Operations.create_window ~spawn:placeholder session))
+    get
+      (backend.run
+         (Operations.create_window ~spawn:(placeholder ~seconds) session))
   in
   let t = { created; exit = None; removed = false } in
   let retain name value =

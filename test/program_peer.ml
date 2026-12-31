@@ -158,6 +158,32 @@ let exercise backend ~binary ~socket ~script ~root =
   assert (Iarray.length (Snapshot.windows final) = 1);
   print_endline "cleanup: every program pane is gone, the session remains"
 
+module U = Libtmux_unix
+module E = Libtmux_eio
+
+let unix ?timeout ~binary endpoint f =
+  let client = get (U.Client.connect ?timeout ~binary endpoint) in
+  Fun.protect
+    ~finally:(fun () -> get (U.Client.close client))
+    (fun () -> f client)
+
+let eio ?timeout ~binary endpoint f =
+  Eio_main.run (fun env ->
+      Eio.Switch.run (fun sw ->
+          let client =
+            get
+              (E.Client.connect ?timeout ~sw ~binary
+                 ~process_mgr:(Eio.Stdenv.process_mgr env)
+                 ~mono_clock:(Eio.Stdenv.mono_clock env)
+                 endpoint)
+          in
+          Fun.protect
+            ~finally:(fun () -> get (E.Client.close client))
+            (fun () -> f client)))
+
+let first_session capture =
+  Session.target (Iarray.get (Snapshot.sessions (get (capture ()))) 0)
+
 (* A daemon older than the first release that runs a program: every call that
    starts one must refuse it. *)
 let refused calls =
@@ -170,148 +196,122 @@ let refused calls =
       | Ok () -> print_endline (name ^ " ran a program"))
     calls
 
+(* A daemon whose after-new-window hook fails: tmux creates the window and the
+   client that asked cannot learn of it. *)
+let abandoned start =
+  match start () with
+  | Error (Error.Outcome_unknown _) ->
+      print_endline "Program.start: outcome unknown"
+  | Error error -> failwith (Format.asprintf "%a" Error.pp error)
+  | Ok () -> failwith "the hook did not fail the creation"
+
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
   let endpoint = Endpoint.socket_path socket in
   let script = Sys.argv.(4) and root = Sys.argv.(5) in
-  let first_session capture =
-    Session.target (Iarray.get (Snapshot.sessions (get (capture ()))) 0)
+  let program = "/bin/cat" in
+  let modes ~capture ~start ~with_ =
+    let session = first_session capture in
+    let start () = Result.map ignore (start ~session ~program []) in
+    match script with
+    | "refused" ->
+        refused
+          [
+            ("Program.start", start);
+            ("Program.with_", fun () -> with_ ~session ~program [] ignore);
+          ]
+    | _ -> abandoned start
   in
-  if script = "refused" then
-    let program = "/bin/cat" in
-    if Sys.argv.(3) = "unix" then
-      let module U = Libtmux_unix in
-      let client = get (U.Client.connect ~binary endpoint) in
-      Fun.protect
-        ~finally:(fun () -> get (U.Client.close client))
-        (fun () ->
-          let session = first_session (fun () -> U.Client.capture client) in
-          refused
-            [
-              ( "Program.start",
-                fun () ->
-                  Result.map ignore
-                    (U.Program.start client ~session ~program []) );
-              ( "Program.with_",
-                fun () -> U.Program.with_ client ~session ~program [] ignore );
-            ])
-    else
-      let module E = Libtmux_eio in
-      Eio_main.run (fun env ->
-          Eio.Switch.run (fun sw ->
-              let client =
-                get
-                  (E.Client.connect ~sw ~binary
-                     ~process_mgr:(Eio.Stdenv.process_mgr env)
-                     ~mono_clock:(Eio.Stdenv.mono_clock env)
-                     endpoint)
-              in
-              Fun.protect
-                ~finally:(fun () -> get (E.Client.close client))
-                (fun () ->
-                  let session =
-                    first_session (fun () -> E.Client.capture client)
-                  in
-                  refused
-                    [
-                      ( "Program.start",
-                        fun () ->
-                          Result.map ignore
-                            (E.Program.start client ~session ~program []) );
-                      ( "Program.with_",
-                        fun () ->
-                          E.Program.with_ client ~session ~program [] ignore );
-                    ])))
-  else if Sys.argv.(3) = "unix" then
-    let module U = Libtmux_unix in
-    let client = get (U.Client.connect ~binary endpoint) in
-    Fun.protect
-      ~finally:(fun () -> get (U.Client.close client))
-      (fun () ->
-        exercise
-          {
-            run = (fun command -> U.Client.run client command);
-            start =
-              (fun ?cwd ?environment ~session ~program args ->
-                U.Program.start ?cwd ?environment client ~session ~program args);
-            pane = U.Program.pane;
-            wait = (fun ?timeout program -> U.Program.wait ?timeout program);
-            screen = (fun program -> U.Program.screen ~scratch_dir:root program);
-            stop = U.Program.stop;
-            with_ =
-              (fun ~session ~program args f ->
-                U.Program.with_ client ~session ~program args f);
-            cancelled =
-              (fun program ~session ->
-                U.Cancellation.with_ (fun cancel ->
-                    U.Cancellation.cancel cancel;
-                    (match U.Program.wait ~cancel ~timeout:5. program with
-                    | exception U.Cancellation.Cancelled -> ()
-                    | Ok _ | Error _ -> failwith "wait ignored cancellation");
-                    let owned = ref None in
-                    match
-                      U.Program.with_ client ~session ~program:"/bin/cat" []
-                        (fun scoped ->
-                          owned := Some (U.Program.pane scoped);
-                          ignore (U.Program.wait ~cancel ~timeout:5. scoped))
-                    with
-                    | exception U.Cancellation.Cancelled -> Option.get !owned
-                    | Ok () | Error _ -> failwith "scope ignored cancellation"));
-          }
-          ~binary ~socket ~script ~root)
-  else
-    let module E = Libtmux_eio in
-    Eio_main.run (fun env ->
-        Eio.Switch.run (fun sw ->
-            let client =
-              get
-                (E.Client.connect ~sw ~binary
-                   ~process_mgr:(Eio.Stdenv.process_mgr env)
-                   ~mono_clock:(Eio.Stdenv.mono_clock env)
-                   endpoint)
-            in
-            Fun.protect
-              ~finally:(fun () -> get (E.Client.close client))
-              (fun () ->
-                exercise
-                  {
-                    run = (fun command -> E.Client.run client command);
-                    start =
-                      (fun ?cwd ?environment ~session ~program args ->
-                        E.Program.start ?cwd ?environment client ~session
-                          ~program args);
-                    pane = E.Program.pane;
-                    wait =
-                      (fun ?timeout program -> E.Program.wait ?timeout program);
-                    screen =
-                      (fun program ->
-                        E.Program.screen ~scratch_dir:root program);
-                    stop = E.Program.stop;
-                    with_ =
-                      (fun ~session ~program args f ->
-                        E.Program.with_ client ~session ~program args f);
-                    cancelled =
-                      (fun program ~session ->
-                        let waiting, started = Eio.Promise.create () in
-                        Eio.Fiber.first
-                          (fun () ->
-                            Eio.Promise.resolve started ();
-                            match E.Program.wait ~timeout:5. program with
-                            | Ok _ | Error _ ->
-                                failwith "wait ignored cancellation")
-                          (fun () -> Eio.Promise.await waiting);
-                        let owned, entered = Eio.Promise.create () in
-                        Eio.Fiber.first
-                          (fun () ->
-                            match
-                              E.Program.with_ client ~session
-                                ~program:"/bin/cat" [] (fun scoped ->
-                                  Eio.Promise.resolve entered
-                                    (E.Program.pane scoped);
-                                  ignore (E.Program.wait ~timeout:5. scoped))
-                            with
-                            | Ok () | Error _ ->
-                                failwith "scope ignored cancellation")
-                          (fun () -> Eio.Promise.await owned));
-                  }
-                  ~binary ~socket ~script ~root)))
+  (* A short exchange timeout keeps the abandoned window's life short. *)
+  let timeout =
+    if script = "abandoned" then Some (float_of_string root) else None
+  in
+  match (Sys.argv.(3), script) with
+  | "unix", ("refused" | "abandoned") ->
+      unix ?timeout ~binary endpoint (fun client ->
+          modes
+            ~capture:(fun () -> U.Client.capture client)
+            ~start:(U.Program.start client)
+            ~with_:(fun ~session ~program args f ->
+              U.Program.with_ client ~session ~program args f))
+  | _, ("refused" | "abandoned") ->
+      eio ?timeout ~binary endpoint (fun client ->
+          modes
+            ~capture:(fun () -> E.Client.capture client)
+            ~start:(E.Program.start client)
+            ~with_:(fun ~session ~program args f ->
+              E.Program.with_ client ~session ~program args f))
+  | "unix", _ ->
+      unix ~binary endpoint (fun client ->
+          exercise
+            {
+              run = (fun command -> U.Client.run client command);
+              start =
+                (fun ?cwd ?environment ~session ~program args ->
+                  U.Program.start ?cwd ?environment client ~session ~program
+                    args);
+              pane = U.Program.pane;
+              wait = (fun ?timeout program -> U.Program.wait ?timeout program);
+              screen =
+                (fun program -> U.Program.screen ~scratch_dir:root program);
+              stop = U.Program.stop;
+              with_ =
+                (fun ~session ~program args f ->
+                  U.Program.with_ client ~session ~program args f);
+              cancelled =
+                (fun program ~session ->
+                  U.Cancellation.with_ (fun cancel ->
+                      U.Cancellation.cancel cancel;
+                      (match U.Program.wait ~cancel ~timeout:5. program with
+                      | exception U.Cancellation.Cancelled -> ()
+                      | Ok _ | Error _ -> failwith "wait ignored cancellation");
+                      let owned = ref None in
+                      match
+                        U.Program.with_ client ~session ~program:"/bin/cat" []
+                          (fun scoped ->
+                            owned := Some (U.Program.pane scoped);
+                            ignore (U.Program.wait ~cancel ~timeout:5. scoped))
+                      with
+                      | exception U.Cancellation.Cancelled -> Option.get !owned
+                      | Ok () | Error _ -> failwith "scope ignored cancellation"));
+            }
+            ~binary ~socket ~script ~root)
+  | _ ->
+      eio ~binary endpoint (fun client ->
+          exercise
+            {
+              run = (fun command -> E.Client.run client command);
+              start =
+                (fun ?cwd ?environment ~session ~program args ->
+                  E.Program.start ?cwd ?environment client ~session ~program
+                    args);
+              pane = E.Program.pane;
+              wait = (fun ?timeout program -> E.Program.wait ?timeout program);
+              screen =
+                (fun program -> E.Program.screen ~scratch_dir:root program);
+              stop = E.Program.stop;
+              with_ =
+                (fun ~session ~program args f ->
+                  E.Program.with_ client ~session ~program args f);
+              cancelled =
+                (fun program ~session ->
+                  let waiting, started = Eio.Promise.create () in
+                  Eio.Fiber.first
+                    (fun () ->
+                      Eio.Promise.resolve started ();
+                      match E.Program.wait ~timeout:5. program with
+                      | Ok _ | Error _ -> failwith "wait ignored cancellation")
+                    (fun () -> Eio.Promise.await waiting);
+                  let owned, entered = Eio.Promise.create () in
+                  Eio.Fiber.first
+                    (fun () ->
+                      match
+                        E.Program.with_ client ~session ~program:"/bin/cat" []
+                          (fun scoped ->
+                            Eio.Promise.resolve entered (E.Program.pane scoped);
+                            ignore (E.Program.wait ~timeout:5. scoped))
+                      with
+                      | Ok () | Error _ -> failwith "scope ignored cancellation")
+                    (fun () -> Eio.Promise.await owned));
+            }
+            ~binary ~socket ~script ~root)
