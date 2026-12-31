@@ -50,6 +50,7 @@ RACED = [
     "that stop: signal 15",
     "read past cut replies: exited 7",
     "that stop too: exited 7",
+    "interrupted start: the program is gone",
 ]
 # Another client starts a process in the program's pane.
 RESPAWNED = [

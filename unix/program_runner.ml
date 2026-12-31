@@ -174,8 +174,14 @@ let start backend ?cwd ?environment ~session ~program args =
       Cleanup.protect
         ~finally:(fun () ->
           backend.shield (fun () ->
+              (* The caller gets no handle, so end a program that would
+                 outlive its terminal. *)
               Cleanup.run
-                [ (fun () -> remove backend t); (fun () -> let_go backend t) ]))
+                [
+                  (fun () -> signal t ~kill:true);
+                  (fun () -> remove backend t);
+                  (fun () -> let_go backend t);
+                ]))
         (fun () -> Printexc.raise_with_backtrace exn bt)
 
 let remaining ~deadline =

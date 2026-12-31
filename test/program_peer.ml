@@ -415,7 +415,7 @@ let abandoned start =
 (* Two callers of one handle, as two fibers are: while the first waits, the
    second stops the program and removes its pane. A waiter yields in the
    runner's pause, so the second caller runs there. *)
-let raced client =
+let raced ~binary ~socket client =
   let module Runner = Libtmux_unix__Program_runner in
   let pause ~read ~seconds = ignore (Unix.select read [] [] seconds) in
   let backend =
@@ -468,7 +468,33 @@ let raced client =
     Runner.start backend ~session ~program:"/bin/sh" [ "-c"; "exit 7" ]
   in
   report "read past cut replies" (Runner.wait backend ~timeout:1. program);
-  report "that stop too" (Runner.stop backend ~grace:1. program)
+  report "that stop too" (Runner.stop backend ~grace:1. program);
+  (* A start that is interrupted once the program runs. *)
+  let own = ref None in
+  let run : type a. a Command.t -> (a, Error.t) result =
+   fun command ->
+    match (Command.view command, !own) with
+    | Program_state _, None -> (
+        get (U.Client.run client (Operations.wait_for "ready"));
+        let state = U.Client.run client command in
+        match (Command.view command, state) with
+        | Program_state _, Ok (Program.Running { pid = Some pid }) ->
+            own := Some (pid, `Interrupt);
+            state
+        | _ -> failwith "no running process")
+    | Program_state _, Some (pid, `Interrupt) ->
+        own := Some (pid, `Interrupted);
+        raise Exit
+    | _ -> U.Client.run client command
+  in
+  let backend = { backend with Runner.run } in
+  match
+    Runner.start backend ~session ~program:"/bin/sh" (deaf "" ~binary ~socket)
+  with
+  | _ -> failwith "the interrupted start returned"
+  | exception Exit ->
+      gone (fst (Option.get !own));
+      print_endline "interrupted start: the program is gone"
 
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
@@ -515,7 +541,7 @@ let () =
             ~with_:(fun ~session ~program args f ->
               E.Program.with_ client ~session ~program args f)
             ~state:(E.Client.program_state client))
-  | "unix", "raced" -> unix ~binary endpoint raced
+  | "unix", "raced" -> unix ~binary endpoint (raced ~binary ~socket)
   | "unix", _ ->
       unix ~binary endpoint (fun client ->
           exercise
