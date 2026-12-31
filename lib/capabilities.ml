@@ -53,7 +53,13 @@ let program_owned =
     since = program_since;
     handling = Refuse;
     error = refusal;
-    apis = program [ "start"; "wait"; "screen"; "stop"; "with_" ];
+    apis =
+      program [ "start"; "wait"; "screen"; "stop"; "with_" ]
+      @ [
+          "Libtmux.Operations.program_state";
+          "Libtmux_unix.Client.program_state";
+          "Libtmux_eio.Client.program_state";
+        ];
     commands =
       [
         { command = "new-window"; flags = [ "-d"; "-P"; "-F" ] };
@@ -61,6 +67,17 @@ let program_owned =
         { command = "respawn-pane"; flags = [ "-k" ] };
         { command = "display-message"; flags = [ "-p"; "-F" ] };
         { command = "kill-pane"; flags = [] };
+        (* [screen] captures the graph, then the pane's rows through a
+           buffer. *)
+        { command = "list-sessions"; flags = [ "-F" ] };
+        { command = "list-windows"; flags = [ "-a"; "-F" ] };
+        { command = "list-panes"; flags = [ "-a"; "-F" ] };
+        { command = "list-clients"; flags = [ "-F" ] };
+        { command = "show-hooks"; flags = [ "-g"; "-w"; "-p" ] };
+        { command = "capture-pane"; flags = [ "-b"; "-S"; "-E" ] };
+        { command = "list-buffers"; flags = [ "-f"; "-F" ] };
+        { command = "save-buffer"; flags = [ "-b" ] };
+        { command = "delete-buffer"; flags = [ "-b" ] };
       ];
   }
 

@@ -225,6 +225,7 @@ end
     membership changes end it with an explicit gap. {!Client.program_state}
     reports whether a pane's program still runs or how it ended, which tmux
     keeps only for a pane that {!Program} started or [remain-on-exit] retained.
+    It needs tmux 3.6 or newer.
 
     {!Client.capture_text}, {!Client.wait_for_text}, {!Client.subscribe},
     {!Client.program_state} and {!Subscription.next}
@@ -890,7 +891,9 @@ module Client : sig
   (** Read whether the pane's program still runs or how it ended. tmux removes a
       pane whose program ends unless its [remain-on-exit] option keeps it, so an
       exit is reported only for a retained pane; a removed pane fails with
-      {!Libtmux.Error.No_such_entity}. *)
+      {!Libtmux.Error.No_such_entity}. Needs tmux 3.6 or newer: an older daemon
+      can report a finished program as still running, so the result there is
+      {!Libtmux.Error.Unsupported_version}. *)
 
   (* END GENERATED OPERATIONS *)
 

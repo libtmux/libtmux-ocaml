@@ -601,7 +601,9 @@ module Client : sig
   (** Read whether the pane's program still runs or how it ended. tmux removes a
       pane whose program ends unless its [remain-on-exit] option keeps it, so an
       exit is reported only for a retained pane; a removed pane fails with
-      {!Libtmux.Error.No_such_entity}. *)
+      {!Libtmux.Error.No_such_entity}. Needs tmux 3.6 or newer: an older daemon
+      can report a finished program as still running, so the result there is
+      {!Libtmux.Error.Unsupported_version}. *)
 
   (* END GENERATED OPERATIONS *)
 

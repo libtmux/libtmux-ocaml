@@ -6,11 +6,11 @@
   executable and literal arguments in a pane of its own, wait for its exit
   status or signal, read its final screen, stop it and remove the pane. Add
   `Libtmux.Program` for the exit types and `Operations.program_state` to read
-  them from any pane tmux retained. `Program` needs tmux 3.6 or newer and
-  returns `Error.Unsupported_version` on an older daemon. The exit status and
-  signal are exact; the screen can miss the end of the output of a program
-  that exits right after writing it, on every tmux release measured (3.6b
-  through 3.8) and more often before 3.7. (#24)
+  them from any pane tmux retained. `Program` and `program_state` need tmux
+  3.6 or newer and return `Error.Unsupported_version` on an older daemon. The
+  exit status and signal are exact; the screen can miss the end of the output
+  of a program that exits right after writing it, on every tmux release
+  measured (3.6b through 3.8) and more often before 3.7. (#24)
 - Add the root `capabilities.json` manifest with the `program-argv` and
   `program-owned` entries, both from tmux 3.6. `dune runtest` generates it
   from the registry the program calls check and fails when the file differs;

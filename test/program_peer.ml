@@ -185,7 +185,7 @@ let first_session capture =
   Session.target (Iarray.get (Snapshot.sessions (get (capture ()))) 0)
 
 (* A daemon older than the first release that runs a program: every call that
-   starts one must refuse it. *)
+   starts one or reads one's exit must refuse it. *)
 let refused calls =
   List.iter
     (fun (name, call) ->
@@ -193,7 +193,7 @@ let refused calls =
       | Error (Error.Unsupported_version version) ->
           print_endline (name ^ " refused: tmux " ^ version)
       | Error error -> failwith (Format.asprintf "%a" Error.pp error)
-      | Ok () -> print_endline (name ^ " ran a program"))
+      | Ok () -> print_endline (name ^ " was not refused"))
     calls
 
 (* A daemon whose after-new-window hook fails: tmux creates the window and the
@@ -245,8 +245,10 @@ let () =
   let endpoint = Endpoint.socket_path socket in
   let script = Sys.argv.(4) and root = Sys.argv.(5) in
   let program = "/bin/cat" in
-  let modes ~capture ~start ~with_ =
-    let session = first_session capture in
+  let modes ~capture ~start ~with_ ~state =
+    let snapshot = get (capture ()) in
+    let session = Session.target (Iarray.get (Snapshot.sessions snapshot) 0) in
+    let pane = Pane.target (Iarray.get (Snapshot.panes snapshot) 0) in
     let start () = Result.map ignore (start ~session ~program []) in
     match script with
     | "refused" ->
@@ -254,6 +256,7 @@ let () =
           [
             ("Program.start", start);
             ("Program.with_", fun () -> with_ ~session ~program [] ignore);
+            ("Client.program_state", fun () -> Result.map ignore (state pane));
           ]
     | _ -> abandoned start
   in
@@ -268,14 +271,16 @@ let () =
             ~capture:(fun () -> U.Client.capture client)
             ~start:(U.Program.start client)
             ~with_:(fun ~session ~program args f ->
-              U.Program.with_ client ~session ~program args f))
+              U.Program.with_ client ~session ~program args f)
+            ~state:(U.Client.program_state client))
   | _, ("refused" | "abandoned") ->
       eio ?timeout ~binary endpoint (fun client ->
           modes
             ~capture:(fun () -> E.Client.capture client)
             ~start:(E.Program.start client)
             ~with_:(fun ~session ~program args f ->
-              E.Program.with_ client ~session ~program args f))
+              E.Program.with_ client ~session ~program args f)
+            ~state:(E.Client.program_state client))
   | "unix", "raced" -> unix ~binary endpoint raced
   | "unix", _ ->
       unix ~binary endpoint (fun client ->

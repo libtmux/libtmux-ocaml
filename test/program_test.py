@@ -62,7 +62,8 @@ def refused(
     )
     assert result.returncode == 0, (binary, backend, result.stderr)
     lines = [
-        f"{call} refused: tmux {release}" for call in ["Program.start", "Program.with_"]
+        f"{call} refused: tmux {release}"
+        for call in ["Program.start", "Program.with_", "Client.program_state"]
     ]
     assert result.stdout.decode().splitlines() == lines, result.stdout
     assert listed(fixture) == UNTOUCHED

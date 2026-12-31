@@ -1,6 +1,7 @@
 open Libtmux
 open Runtime_io
 module C = Connection
+module Capabilities = Libtmux__Capabilities
 
 type cleanup_receipt = {
   cause : Error.t;
@@ -182,6 +183,12 @@ let prepare : type a. C.t -> a Command.t -> (string * string list) option =
       in
       Some ("wait-for", args)
   | Program_state target ->
+      (* An older tmux leaves these fields empty for a program that ended. *)
+      if
+        not
+          (Capabilities.supported Capabilities.program_owned
+             ~version:connection.version)
+      then fail (Error.Unsupported_version connection.version);
       Some
         ( "display-message",
           [
