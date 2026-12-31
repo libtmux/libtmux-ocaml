@@ -31,7 +31,7 @@ records the exercised fixtures, not every possible cleanup path.
 | Data/Gap/End, stream limits and recovery | PASS | PASS |
 | Installed stream-gap walkthrough | FAIL | FAIL |
 | Rendered waits and future-byte matching | PASS | PASS |
-| Owned programs: refusal below 3.6; from 3.6 literal arguments, exit, signal, stop and removal | PASS | PASS |
+| Owned programs: refusal below 3.7; from 3.7 literal arguments, exit, signal, stop and removal | PASS | PASS |
 | Blocking/Eio workspace preconditions and compensation | PASS | PASS |
 | Public workspace bootstrap on fresh/existing daemons | PASS | PASS |
 | Installed workspace CLI, receipts, interruption and output faults | PASS | PASS |
@@ -106,36 +106,43 @@ cancellation also have high-descriptor evidence on the previously tested
 3.3/3.3a/3.4/3.8 fixtures. See the
 [architecture's cleanup boundary](dev/adr/0001-native-ocaml-suite.md#share-protocol-semantics-while-preserving-each-runtimes-cancellation).
 
-`Program` needs tmux 3.6 or newer. On an older daemon `Program.start` and
-`Program.with_` return `Error.Unsupported_version` before they send a command,
-so nothing is created. A tmux older than 3.6 can report a finished program as
-still running
-([libtmux/central issue 38](https://github.com/libtmux/central/issues/38)),
-and this library does not work around that. The `program-argv` and
-`program-owned` entries of `capabilities.json` record 3.6 as their first
-release, and the refusal reads those entries.
+`Program` needs tmux 3.7 or newer. On an older daemon `Program.start`,
+`Program.with_` and `program_state` return `Error.Unsupported_version` before
+they send a command, so nothing is created. The `program-argv` and
+`program-owned` entries of `capabilities.json` record 3.7 as their first
+release, and the refusal reads those entries. An older tmux is refused for
+two reasons, and this library works around neither:
 
-From 3.6, `Program` reads a program's exit from a pane tmux keeps with
+- Through 3.6b a pane tmux keeps loses the end of a large output in most runs.
+  Before it closes the terminal of a program it collected, tmux looks for
+  pending bytes only where the pane has a pipe open
+  ([`window_pane_destroy_ready`](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384));
+  from 3.7 it
+  [looks on every pane](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384).
+  Through `Program.start`, `wait` and `screen` of the blocking client, a
+  program that printed the numbers 1 to 5000 and exited with status 7 lost the
+  end in 43 of 60 runs on 3.6b and in none of 60 on 3.7; the status was 7 in
+  every run
+  ([libtmux/central issue 35](https://github.com/libtmux/central/issues/35)).
+- A tmux older than 3.6 can report a finished program as still running
+  ([libtmux/central issue 38](https://github.com/libtmux/central/issues/38)).
+
+From 3.7, `Program` reads a program's exit from a pane tmux keeps with
 `remain-on-exit`. The exit status and signal are exact. The end of the
 program's output is not: when a program exits right after writing, what it
-wrote last can be missing from the screen on every tmux release it was
-measured on, 3.6b through 3.8, and more often before 3.7. tmux marks the pane
-exited when it collects the program
-([`server_child_exited`](https://github.com/tmux/tmux/blob/3.6/server.c#L484-L507))
-and closes the terminal unless it then sees bytes pending. Through 3.6b it
-looks for pending bytes only when the pane has a pipe open
-([`window_pane_destroy_ready`](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384));
-from 3.7 it
-[looks on every pane](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384),
-which makes the loss rarer and does not end it. Why written bytes are not yet
-pending when tmux looks is not established.
+wrote last can still be missing from the screen, on every tmux release it was
+measured on, 3.7 through 3.8. tmux marks the pane exited when it collects the
+program
+([`server_child_exited`](https://github.com/tmux/tmux/blob/3.7/server.c#L484-L507))
+and closes the terminal unless it then sees bytes pending. Why written bytes
+are not yet pending when tmux looks is not established.
 
 It is a race, measured on one loaded Linux machine against private servers. A
-program that printed one short line and exited lost it in 3 of 120 runs on
-3.6b, none of 120 on 3.7, 1 of 300 on 3.7c and 2 of 620 on 3.8. The end of a
-23 KB burst was missing in 3 of 100 runs on 3.7, 2 of 100 on 3.7c and 5 of 300
-on 3.8. A pipe opened on the pane before the program started still lost the
-end in 1 of 100 runs on 3.7c.
+program that printed one short line and exited lost it in none of 120 runs on
+3.7, 1 of 300 on 3.7c and 2 of 620 on 3.8. The end of a 23 KB burst was
+missing in 3 of 100 runs on 3.7, 2 of 100 on 3.7c and 5 of 300 on 3.8. A pipe
+opened on the pane before the program started still lost the end in 1 of 100
+runs on 3.7c.
 
 `Program.screen` therefore returns the rows tmux rendered and does not promise
 the end of the output. A program whose last output matters stays until that

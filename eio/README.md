@@ -146,7 +146,7 @@ observed: changed
 | Retain a mutation outcome | [`Client.submit`][submit], then [`Client.await`][await] | A retained command result or explicit uncertainty |
 | Match future bytes | [`Subscription.wait_for_bytes`][wait-for-bytes] | Matching bytes within continuous subscribed coverage |
 | Match visible screen text | [`Client.wait_for_text`][wait-for-text] | A later rendered capture contains the text |
-| Wait for a program's exit | [`Program.wait`][program-wait] | The program ended, with the exit status or signal tmux recorded; needs tmux 3.6 |
+| Wait for a program's exit | [`Program.wait`][program-wait] | The program ended, with the exit status or signal tmux recorded; needs tmux 3.7 |
 
 - Cancelling a waiting fiber does not undo written commands. Keep submitted
   handles outside that fiber ([recovery example](../examples/native_recovery.ml)).

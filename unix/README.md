@@ -134,7 +134,7 @@ screen: got: a b; $HOME
 exit status: 3
 ```
 
-A program needs tmux 3.6 or newer. More:
+A program needs tmux 3.7 or newer. More:
 [control guide](../docs/control.md#run-a-program-to-its-exit).
 
 ## Cancellation and partial effects

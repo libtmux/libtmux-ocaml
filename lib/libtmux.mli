@@ -1335,7 +1335,7 @@ end
     the program in a pane still runs or how it ended. tmux keeps that result
     only for a pane its [remain-on-exit] option retained; the backends'
     [Program] modules start a program that way and own it to the end. It needs
-    tmux 3.6 or newer.
+    tmux 3.7 or newer, as they do.
 
     {!Operations.program_state}
 
@@ -1653,7 +1653,7 @@ module Operations : sig
   (** Read whether the pane's program still runs or how it ended. tmux removes a
       pane whose program ends unless its [remain-on-exit] option keeps it, so an
       exit is reported only for a retained pane; a removed pane fails with
-      {!Error.No_such_entity}. Needs tmux 3.6 or newer: an older daemon can
-      report a finished program as still running, so the result there is
+      {!Error.No_such_entity}. Needs tmux 3.7 or newer, as the backends'
+      [Program] modules do: the result on an older daemon is
       {!Error.Unsupported_version}. *)
 end

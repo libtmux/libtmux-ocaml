@@ -17,9 +17,10 @@ type t = {
 let floor =
   match Option_catalog.versions with release :: _ -> release | [] -> ""
 
-(* A release of that list. Older ones can report a finished program as still
-   running; docs/compatibility.md gives the reason. *)
-let program_since = "3.6"
+(* A release of that list. Older ones lose the end of a large output in most
+   runs, and those before 3.6 can report a finished program as still running;
+   docs/compatibility.md gives the measurement. *)
+let program_since = "3.7"
 
 (* The error a backend returns when [supported] is false. *)
 let refusal = "Libtmux.Error.t.Unsupported_version"

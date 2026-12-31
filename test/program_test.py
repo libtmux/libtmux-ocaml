@@ -13,8 +13,8 @@ peer = build / "program_peer.exe"
 standin = build / "tmux_standin.exe"
 example = build.parent / "examples/native_program.exe"
 # The first release that runs a program, and the newest one before it.
-SINCE = (3, 6, "")
-BELOW_SINCE = "3.5a"
+SINCE = (3, 7, "")
+BELOW_SINCE = "3.6b"
 UNTOUCHED = (b"$0 fixture\n", b"fixture @0 %0 0\n", b"")
 # The exchange timeout of the client whose window creation a hook fails.
 ABANDONED_TIMEOUT = 0.25
@@ -117,7 +117,7 @@ def documented(fixture: TmuxFixture, release: str, supported: bool) -> None:
     expected = (
         "screen: got: a b; $HOME\nexit status: 3\n"
         if supported
-        else f"tmux {release} cannot run a program: needs 3.6\n"
+        else f"tmux {release} cannot run a program: needs 3.7\n"
     )
     assert result.stdout.decode() == expected, result.stdout
     print(f"PASS {release}: the documented program, {expected.splitlines()[-1]}")

@@ -47,6 +47,6 @@ let () =
              | Ok (Libtmux.Program.Signaled _, _) ->
                  failwith "the program was killed"
              | Error (Error.Unsupported_version version) ->
-                 Printf.printf "tmux %s cannot run a program: needs 3.6\n"
+                 Printf.printf "tmux %s cannot run a program: needs 3.7\n"
                    version
              | Error error -> fail error)))

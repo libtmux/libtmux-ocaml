@@ -9,7 +9,7 @@
       "id": "program-argv",
       "name": "Literal program arguments",
       "summary": "Start a program in a pane from an executable and literal arguments that no shell reads.",
-      "since": "3.6",
+      "since": "3.7",
       "handling": "refuse",
       "error": "Libtmux.Error.t.Unsupported_version",
       "apis": [
@@ -31,7 +31,7 @@
       "id": "program-owned",
       "name": "Owned terminal programs",
       "summary": "Start a program in a pane the call creates, wait for its exit status or signal, read its final screen, stop it and remove the pane.",
-      "since": "3.6",
+      "since": "3.7",
       "handling": "refuse",
       "error": "Libtmux.Error.t.Unsupported_version",
       "apis": [

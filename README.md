@@ -437,8 +437,8 @@ screen: got: a b; $HOME
 exit status: 3
 ```
 
-A program needs tmux 3.6 or newer; on an older daemon the example prints
-`tmux 3.5a cannot run a program: needs 3.6`. More:
+A program needs tmux 3.7 or newer; on an older daemon the example prints
+`tmux 3.6b cannot run a program: needs 3.7`. More:
 [control guide](docs/control.md#run-a-program-to-its-exit).
 
 ## Change settings, rearrange panes and steer clients

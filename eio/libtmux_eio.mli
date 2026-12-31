@@ -601,8 +601,8 @@ module Client : sig
   (** Read whether the pane's program still runs or how it ended. tmux removes a
       pane whose program ends unless its [remain-on-exit] option keeps it, so an
       exit is reported only for a retained pane; a removed pane fails with
-      {!Libtmux.Error.No_such_entity}. Needs tmux 3.6 or newer: an older daemon
-      can report a finished program as still running, so the result there is
+      {!Libtmux.Error.No_such_entity}. Needs tmux 3.7 or newer, as the backends'
+      [Program] modules do: the result on an older daemon is
       {!Libtmux.Error.Unsupported_version}. *)
 
   (* END GENERATED OPERATIONS *)
@@ -623,7 +623,7 @@ end
     and literal arguments, wait for its exit status or signal, read its final
     screen, stop it and remove what the start created.
 
-    A program needs tmux 3.6 or newer. On an older daemon {!Program.start} and
+    A program needs tmux 3.7 or newer. On an older daemon {!Program.start} and
     {!Program.with_} return {!Libtmux.Error.Unsupported_version} and create
     nothing.
 
@@ -638,10 +638,11 @@ end
     written. The end of that output can be missing from the screen when the
     program exits right after writing it: tmux closes the terminal when it
     collects the program. This happens on every tmux release it was measured on,
-    3.6b through 3.8, and more often before 3.7. A program whose last output
-    matters stays until that output is on the screen. The exit status and signal
-    are exact. They are those of the process tmux started: a program that leaves
-    a child behind is finished when that first process is. *)
+    3.7 through 3.8; before 3.7 a large output loses its end in most runs, which
+    is why an older daemon is refused. A program whose last output matters stays
+    until that output is on the screen. The exit status and signal are exact.
+    They are those of the process tmux started: a program that leaves a child
+    behind is finished when that first process is. *)
 module Program : sig
   type t
   (** One started program and the pane it runs in. The handle belongs to the
@@ -671,7 +672,7 @@ module Program : sig
       An invalid program, directory or environment, or a NUL byte in an
       argument, returns {!Libtmux.Error.Invalid_input}. More than 4096
       arguments, more than 256 environment entries or a command over 1 MiB
-      returns {!Libtmux.Error.Capacity}, and a daemon older than tmux 3.6
+      returns {!Libtmux.Error.Capacity}, and a daemon older than tmux 3.7
       returns {!Libtmux.Error.Unsupported_version}. None of these creates a
       window. A later failure removes the window before it returns. A failure
       that closes the client cannot, such as the
