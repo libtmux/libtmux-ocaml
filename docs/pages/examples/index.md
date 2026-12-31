@@ -19,7 +19,7 @@ cards:
 ---
 
 Start with the [graph program](../guides/getting-started/), then run the
-[capability showcases](../guides/showcases/). The repository ships 26 programs
+[capability showcases](../guides/showcases/). The repository ships 27 programs
 under `examples/`. Each is a complete program that uses public packages and
 documents its inputs and ownership of tmux resources; CI runs the showcase
 programs on the oldest and newest supported tmux. Run one from a source
@@ -49,6 +49,7 @@ checkout, for example
 | Program | What it demonstrates | Guide |
 | --- | --- | --- |
 | [native_build.ml](https://github.com/libtmux/libtmux-ocaml/blob/bd058a4fb00dc1661b361778cfcb1dc6fb3326b3/examples/native_build.ml) | Create an `editor` window with two panes and a `logs` window, set a working directory, environment value, option and pane title. | [Control and recovery](../guides/control/) |
+| [native_program.ml](https://github.com/libtmux/libtmux-ocaml/blob/079f529b998dbf4adab3ae522e50188b84030fc7/examples/native_program.ml) | Start a program with a literal argument in a window of its own, wait for its exit and read its final screen. | [Control and recovery](../guides/control/) |
 | [workspace_plan.ml](https://github.com/libtmux/libtmux-ocaml/blob/bd058a4fb00dc1661b361778cfcb1dc6fb3326b3/examples/workspace_plan.ml) | Build a workspace configuration and plan its windows and actions without starting tmux. | [Workspaces](../workspace/source-guide/) |
 | [workspace_apply.ml](https://github.com/libtmux/libtmux-ocaml/blob/bd058a4fb00dc1661b361778cfcb1dc6fb3326b3/examples/workspace_apply.ml) | Decode a JSON workspace, plan it, apply it to a private server, check the receipt and list the resulting windows. | [Workspaces](../workspace/source-guide/) |
 | [showcase_create_window.ml](https://github.com/libtmux/libtmux-ocaml/blob/bd058a4fb00dc1661b361778cfcb1dc6fb3326b3/examples/showcase_create_window.ml) | Create a window and recapture its name. | [Capability showcases](../guides/showcases/) |

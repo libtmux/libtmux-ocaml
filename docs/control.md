@@ -118,8 +118,55 @@ exchange timeouts, unless `remain-on-exit` keeps new windows on that daemon.
 - `Program.with_` starts a program, runs a function on it and stops it on
   every exit of that function.
 
+The [program example](../examples/native_program.ml) starts a shell with one
+literal argument, waits until its output is on the screen, lets it exit and
+prints the first screen row and the exit status:
+
+<!-- example: examples/native_program.ml#run -->
+
+```ocaml
+open Libtmux
+module Client = Libtmux_unix.Client
+module Program = Libtmux_unix.Program
+
+let fail error = failwith (Format.asprintf "%a" Error.pp error)
+let get = function Ok value -> value | Error error -> fail error
+
+(* The program prints its argument and exits with status 3 once it has read
+   one line. No shell reads the argument, so the space and the [$] arrive as
+   they are. *)
+let script = "printf 'got: %s\n' \"$1\"; read -r _; exit 3"
+let argument = "a b; $HOME"
+
+let run client session =
+  Program.with_ client ~session ~program:"/bin/sh"
+    [ "-c"; script; "sh"; argument ] (fun program ->
+      let target = Program.pane program in
+      let pane =
+        Snapshot.find_pane (get (Client.capture client)) (Pane.Target.id target)
+        |> Option.get
+      in
+      (* Output is on the screen before the program is told to exit. *)
+      let shown = "got: " ^ argument in
+      ignore (get (Client.wait_for_text client pane ~text:shown));
+      get (Client.send_keys client target [ Key.Enter ]);
+      let exit = get (Program.wait program) in
+      let screen = get (Program.screen program) in
+      (exit, List.hd (String.split_on_char '\n' screen.bytes)))
+```
+
+```console
+$ opam exec -- dune exec examples/native_program.exe -- tmux
+```
+
+```text
+screen: got: a b; $HOME
+exit status: 3
+```
+
 Drive an interactive program with `Client.send_text` and
-`Client.wait_for_text` on `Program.pane`. [Compatibility](compatibility.md)
+`Client.wait_for_text` on `Program.pane`, as the example does with
+`Client.send_keys`. [Compatibility](compatibility.md)
 records why older releases are refused and when the screen can miss the end of
 a program's output, which happens on every tmux release measured.
 
