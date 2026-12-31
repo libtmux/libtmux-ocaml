@@ -107,20 +107,33 @@ cancellation also have high-descriptor evidence on the previously tested
 [architecture's cleanup boundary](dev/adr/0001-native-ocaml-suite.md#share-protocol-semantics-while-preserving-each-runtimes-cancellation).
 
 `Program` reads a program's exit from a pane tmux keeps with `remain-on-exit`,
-which every supported release reports. Its final screen has one limit that
-depends on the release. tmux 3.3a through 3.6b close a pane's terminal as soon
-as they collect its program
-([`server_child_exited`](https://github.com/tmux/tmux/blob/3.3a/server.c#L481-L502),
-[`window_pane_destroy_ready`](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384)),
-so output the program wrote immediately before it exited can be missing from
-the screen. It is a race: a program that printed one word and exited lost it
-in 8 of 150 runs on 3.3a and 5 of 100 on 3.6. tmux 3.7 and later
-[read the pending bytes first](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384),
-and 100 runs on 3.7 and 150 on 3.8 lost none. The exit status and signal are
-unaffected. The native suite's program therefore exits only after tmux shows
-its output. `Program.stop` signals the one process tmux started, so a program
-that leaves children behind is finished when that first process is; removing
-the pane then hangs up whatever still holds its terminal.
+which every supported release reports. The exit status and signal are exact.
+The end of the program's output is not: when a program exits right after
+writing, what it wrote last can be missing from the screen on every tmux
+release tested, 3.3a through 3.8, and more often before 3.7. tmux marks the
+pane exited when it collects the program
+([`server_child_exited`](https://github.com/tmux/tmux/blob/3.3a/server.c#L481-L502))
+and closes the terminal unless it then sees bytes pending. Through 3.6b it
+looks for pending bytes only when the pane has a pipe open
+([`window_pane_destroy_ready`](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384));
+from 3.7 it
+[looks on every pane](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384),
+which makes the loss rarer and does not end it. Why written bytes are not yet
+pending when tmux looks is not established.
+
+It is a race, measured on one loaded Linux machine against private servers. A
+program that printed one short line and exited lost it in 4 of 120 runs on
+3.3a, 3 of 120 on 3.6b, none of 120 on 3.7, 1 of 300 on 3.7c and 2 of 620 on
+3.8. The end of a 23 KB burst was missing in 17 of 100 runs on 3.3a, 3 of 100
+on 3.7, 2 of 100 on 3.7c and 5 of 300 on 3.8. A pipe opened on the pane before
+the program started still lost the end in 1 of 100 runs on 3.3a and on 3.7c.
+
+`Program.screen` therefore returns the rows tmux rendered and does not promise
+the end of the output. A program whose last output matters stays until that
+output is on the screen, as the native suite's program does. `Program.stop`
+signals the one process tmux started, so a program that leaves children behind
+is finished when that first process is; removing the pane then hangs up
+whatever still holds its terminal.
 
 The near-limit [mixed workload](benchmarking.md#mixed-commands-stream-pressure-and-membership-changes)
 reproduces a tmux 3.4 daemon crash in the control-client detach notification

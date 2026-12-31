@@ -102,7 +102,8 @@ observed.
   `Signaled signal`. A timeout leaves the program running.
 - `Program.screen` reads the visible rows of the program's pane; after `wait`
   that is the final screen. Standard output and standard error are merged and
-  rendered there, and rows that scrolled away are not included.
+  rendered there, and rows that scrolled away are not included. The end of the
+  output can be missing when the program exits right after writing it.
 - `Program.stop` sends TERM, then KILL after a grace period, returns how the
   program ended and removes its pane. The session and its other windows stay.
 - `Program.with_` starts a program, runs a function on it and stops it on
@@ -110,7 +111,8 @@ observed.
 
 Drive an interactive program with `Client.send_text` and
 `Client.wait_for_text` on `Program.pane`. [Compatibility](compatibility.md)
-records what the final screen can miss before tmux 3.7.
+records when the screen can miss the end of a program's output, which happens
+on every tmux release tested.
 
 ## Recover deliberately
 

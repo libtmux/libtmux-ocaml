@@ -916,11 +916,13 @@ end
 
     The program's standard output and standard error both reach the pane's
     terminal, so the screen shows them merged and rendered, not as the bytes
-    written. tmux before 3.7 closes the terminal as soon as it collects the
-    program, so output written immediately before the exit can be missing from
-    the screen on those releases. The exit status and signal are those of the
-    process tmux started: a program that leaves a child behind is finished when
-    that first process is. *)
+    written. The end of that output can be missing from the screen when the
+    program exits right after writing it: tmux closes the terminal when it
+    collects the program. This happens on every tmux release tested, 3.3a
+    through 3.8, and more often before 3.7. A program whose last output matters
+    stays until that output is on the screen. The exit status and signal are
+    exact. They are those of the process tmux started: a program that leaves a
+    child behind is finished when that first process is. *)
 module Program : sig
   type t
   (** One started program and the pane it runs in. The handle belongs to the
@@ -974,9 +976,11 @@ module Program : sig
     t ->
     (Libtmux.Captured_text.t, Libtmux.Error.t) result
   (** Read the visible rows of the program's pane as {!Client.capture_text}
-      does: after {!wait}, the final screen. Rows that scrolled off the screen
-      are not included, and the rows are bounded as that function's are. After
-      {!stop} the pane is gone and the result is {!Libtmux.Error.Closed}. *)
+      does: after {!wait}, the final screen, which can lack the end of the
+      program's output as the module description says. Rows that scrolled off
+      the screen are not included, and the rows are bounded as that function's
+      are. After {!stop} the pane is gone and the result is
+      {!Libtmux.Error.Closed}. *)
 
   val stop : ?grace:float -> t -> (Libtmux.Program.exit, Libtmux.Error.t) result
   (** End the program if it still runs, then remove its pane. A running program

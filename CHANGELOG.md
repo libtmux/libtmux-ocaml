@@ -6,7 +6,10 @@
   executable and literal arguments in a pane of its own, wait for its exit
   status or signal, read its final screen, stop it and remove the pane. Add
   `Libtmux.Program` for the exit types and `Operations.program_state` to read
-  them from any pane tmux retained. (#24)
+  them from any pane tmux retained. The exit status and signal are exact; the
+  screen can miss the end of the output of a program that exits right after
+  writing it, on every tmux release tested (3.3a through 3.8) and more often
+  before 3.7. (#24)
 - Add the root `capabilities.json` manifest with the `program-argv` and
   `program-owned` entries. `dune runtest` generates it from the registry the
   program calls check and fails when the file differs; `dune promote` accepts
