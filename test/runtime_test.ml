@@ -378,7 +378,8 @@ let program_exit_fields () =
       [ "0"; ""; ""; "x" ];
       [ "1"; "7"; "" ];
     ];
-  (* tmux answers for a pane it cannot find, with nothing or another pane. *)
+  (* tmux answers for a pane it cannot find, with every field empty. A reply
+     naming another pane is refused the same way. *)
   List.iter
     (fun fields ->
       Alcotest.(check bool)

@@ -426,12 +426,11 @@ let created c body =
 let program_fields =
   [ "pane_id"; "pane_dead"; "pane_dead_status"; "pane_dead_signal"; "pane_pid" ]
 
-(* [display-message] still answers when it cannot find its target, with empty
-   fields or with the client's own pane, so the reply names the pane it
-   describes. tmux fills the status or the signal when it collects the program,
-   and marks the pane dead when its terminal closes. The two happen in either
-   order, so only both together mean the program and its output are
-   finished. *)
+(* [display-message] still answers when it cannot find its target, with every
+   field empty, so the reply names the pane it describes. tmux fills the status
+   or the signal when it collects the program, and marks the pane dead when its
+   terminal closes. The two happen in either order, so only both together mean
+   the program and its output are finished. *)
 let program_state ~pane fields =
   let decimal text =
     if text <> "" && String.for_all (fun c -> c >= '0' && c <= '9') text then
