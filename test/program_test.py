@@ -94,6 +94,22 @@ def abandoned(fixture: TmuxFixture) -> float:
     return time.monotonic() + 8 * ABANDONED_TIMEOUT + 2
 
 
+def raced(fixture: TmuxFixture) -> list[str]:
+    """Stop a program from a second caller while the first waits for it."""
+    result = subprocess.run(
+        [str(peer), fixture.binary, str(fixture.socket), "unix", "raced", ""],
+        env=fixture.environment,
+        capture_output=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 0, (fixture.binary, result.stderr)
+    lines = ["waited beside a stop: signal 15", "that stop: signal 15"]
+    assert result.stdout.decode().splitlines() == lines, result.stdout
+    assert listed(fixture) == UNTOUCHED
+    return lines
+
+
 def ran(fixture: TmuxFixture, backend: str) -> None:
     root = Path(fixture.directory.name)
     # The program records what it was given, prints to both streams and
@@ -158,17 +174,23 @@ for binary in test_tmux_binaries():
                 outcome = "owned programs"
                 if supported:
                     ran(fixture, backend)
+                    # Both backends wait and stop through one runner.
+                    shared = raced(fixture) if backend == "unix" else []
                     # The same daemon, reported as the newest release refused.
-                    lines = EXPECTED + refused(
-                        fixture,
-                        backend,
-                        str(standin),
-                        BELOW_SINCE,
-                        dict(
-                            fixture.environment,
-                            LIBTMUX_STANDIN_TMUX=fixture.binary,
-                            LIBTMUX_STANDIN_VERSION=BELOW_SINCE,
-                        ),
+                    lines = (
+                        EXPECTED
+                        + shared
+                        + refused(
+                            fixture,
+                            backend,
+                            str(standin),
+                            BELOW_SINCE,
+                            dict(
+                                fixture.environment,
+                                LIBTMUX_STANDIN_TMUX=fixture.binary,
+                                LIBTMUX_STANDIN_VERSION=BELOW_SINCE,
+                            ),
+                        )
                     )
                 else:
                     outcome += " refused"

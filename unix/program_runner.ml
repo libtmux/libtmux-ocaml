@@ -140,11 +140,19 @@ let await_exit backend t ~deadline =
 let exited backend t ~deadline =
   match t.exit with
   | Some exit -> exit
-  | None ->
+  | None -> (
       live t;
-      let exit = await_exit backend t ~deadline in
-      t.exit <- Some exit;
-      exit
+      match await_exit backend t ~deadline with
+      | exit ->
+          t.exit <- Some exit;
+          exit
+      | exception (Failure _ as exn) -> (
+          let bt = Printexc.get_raw_backtrace () in
+          (* While this caller waited, another one's stop can have stored the
+             exit and removed the pane this one was reading. *)
+          match t.exit with
+          | Some exit -> exit
+          | None -> Printexc.raise_with_backtrace exn bt))
 
 let wait backend ~timeout t =
   positive "program wait timeout" timeout;

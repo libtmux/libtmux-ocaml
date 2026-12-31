@@ -205,6 +205,41 @@ let abandoned start =
   | Error error -> failwith (Format.asprintf "%a" Error.pp error)
   | Ok () -> failwith "the hook did not fail the creation"
 
+(* Two callers of one handle, as two fibers are: while the first waits, the
+   second stops the program and removes its pane. A waiter yields in the
+   runner's pause, so the second caller runs there. *)
+let raced client =
+  let module Runner = Libtmux_unix__Program_runner in
+  let pause ~read ~seconds = ignore (Unix.select read [] [] seconds) in
+  let backend =
+    Runner.
+      {
+        run = (fun command -> U.Client.run client command);
+        pause;
+        shield = (fun f -> f ());
+        version = U.Client.version client;
+        timeout = 1.;
+      }
+  in
+  let session = first_session (fun () -> U.Client.capture client) in
+  let program = Runner.start backend ~session ~program:"/bin/cat" [] in
+  let stopped = ref None in
+  let waiter =
+    {
+      backend with
+      Runner.pause =
+        (fun ~read ~seconds ->
+          if !stopped = None then
+            stopped := Some (Runner.stop backend ~grace:1. program);
+          pause ~read ~seconds);
+    }
+  in
+  (match Runner.wait waiter ~timeout:5. program with
+  | exit -> report "waited beside a stop" exit
+  | exception Libtmux_unix__Runtime_io.Failure error ->
+      failwith (Format.asprintf "the waiter lost the exit: %a" Error.pp error));
+  report "that stop" (Option.get !stopped)
+
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
   let endpoint = Endpoint.socket_path socket in
@@ -241,6 +276,7 @@ let () =
             ~start:(E.Program.start client)
             ~with_:(fun ~session ~program args f ->
               E.Program.with_ client ~session ~program args f))
+  | "unix", "raced" -> unix ~binary endpoint raced
   | "unix", _ ->
       unix ~binary endpoint (fun client ->
           exercise
