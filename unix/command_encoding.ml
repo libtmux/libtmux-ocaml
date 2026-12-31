@@ -423,8 +423,19 @@ let created c body =
           (Error.Outcome_unknown
              (Format.asprintf "creation response: %a" Error.pp cause)))
 
+(* The pane option in which a [pane-created] hook records each process tmux
+   starts there: tmux 3.8 drops [pane_pid] once the pane's terminal is closed. *)
+let program_pid = "@libtmux-ocaml-pid"
+
 let program_fields =
-  [ "pane_id"; "pane_dead"; "pane_dead_status"; "pane_dead_signal"; "pane_pid" ]
+  [
+    "pane_id";
+    "pane_dead";
+    "pane_dead_status";
+    "pane_dead_signal";
+    "pane_pid";
+    program_pid;
+  ]
 
 (* [display-message] still answers when it cannot find its target, with every
    field empty, so the reply names the pane it describes. tmux fills the status
@@ -432,29 +443,35 @@ let program_fields =
    terminal closes. The two happen in either order, so only both together mean
    the program and its output are finished. *)
 let program_state ~pane fields =
+  let malformed what = fail (Error.Malformed_data ("invalid pane " ^ what)) in
   let decimal text =
     if text <> "" && String.for_all (fun c -> c >= '0' && c <= '9') text then
       int_of_string_opt text
     else None
   in
-  let malformed what = fail (Error.Malformed_data ("invalid pane " ^ what)) in
+  let number what text =
+    match decimal text with Some value -> value | None -> malformed what
+  in
+  let process = function
+    | "" | "0" -> None
+    | text -> Some (number "process ID" text)
+  in
   match fields with
   | id :: _ when id <> pane ->
       fail (Error.No_such_entity { kind = "pane"; id = pane })
-  | [ _; ("0" | "1"); ""; ""; ("" | "0") ] -> Program.Running { pid = None }
-  | [ _; ("0" | "1"); ""; ""; pid ] -> (
-      match decimal pid with
-      | Some pid -> Running { pid = Some pid }
-      | None -> malformed "process ID")
-  | [ _; "0"; _; _; _ ] -> Running { pid = None }
-  | [ _; "1"; status; ""; _ ] -> (
-      match decimal status with
-      | Some status -> Ended (Exited status)
-      | None -> malformed "exit status")
-  | [ _; "1"; ""; signal; _ ] ->
-      Ended
-        (Signaled
-           (match decimal signal with
-           | Some number -> Number number
-           | None -> Name signal))
+  | [ _; (("0" | "1") as dead); status; signal; reported; recorded ] -> (
+      let pid =
+        match process reported with None -> process recorded | pid -> pid
+      in
+      let ended exit = Program.Ended { exit; pid; closed = dead = "1" } in
+      match (status, signal) with
+      | "", "" -> Program.Running { pid }
+      | status, "" -> ended (Exited (number "exit status" status))
+      | "", signal ->
+          ended
+            (Signaled
+               (match decimal signal with
+               | Some number -> Number number
+               | None -> Name signal))
+      | _ -> malformed "exit state")
   | _ -> malformed "exit state"

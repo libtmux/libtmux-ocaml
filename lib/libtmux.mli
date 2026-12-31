@@ -85,6 +85,9 @@ module Error : sig
     | Capacity of { resource : string; limit : int }
     | Stale_target
     | No_such_entity of { kind : string; id : string }
+    | Respawned of { pane : string }
+        (** The pane a backend's [Program] runs in was respawned, so what runs
+            or ran there last is another process. *)
     | Command_failed of { command : string; message : string }
     | Deadline_exceeded
     | Not_started
@@ -966,11 +969,17 @@ module Program : sig
 
   type state =
     | Running of { pid : int option }
-    | Ended of exit
-        (** What tmux reports for a pane's program. [Ended] means tmux collected
-            the program and closed its terminal, so the pane's screen no longer
-            changes. [pid] is the process tmux started and has not collected
-            yet. *)
+    | Ended of { exit : exit; pid : int option; closed : bool }
+        (** What tmux reports for a pane's program. [Running] means tmux has not
+            collected it yet, and [pid] is then that process. [Ended] means tmux
+            collected it, so [pid] names a process that is gone. While [closed]
+            is false the pane's terminal is still open and its last output can
+            still arrive; once it is true the screen no longer changes.
+
+            [pid] is [None] where tmux does not name the process: on tmux 3.8, a
+            pane whose terminal is closed. The backends' [Program] modules
+            record the process of the panes they start, so [pid] is known for
+            those. *)
 end
 
 module Environment : sig

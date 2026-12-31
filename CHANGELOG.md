@@ -11,6 +11,9 @@
   exit status and signal are exact; the screen can miss the end of the output
   of a program that exits right after writing it, on every tmux release
   measured (3.7 through 3.8). (#24)
+- Breaking: `Error.t` gains `Respawned`, which the program calls return for a
+  pane another client respawned. An exhaustive match on `Error.t` needs a case
+  for it. (#24)
 - Add the root `capabilities.json` manifest with the `program-argv` and
   `program-owned` entries, both from tmux 3.7. `dune runtest` generates it
   from the registry the program calls check and fails when the file differs;

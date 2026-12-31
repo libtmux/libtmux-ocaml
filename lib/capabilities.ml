@@ -65,6 +65,8 @@ let program_owned =
       [
         { command = "new-window"; flags = [ "-d"; "-P"; "-F" ] };
         { command = "set-option"; flags = [ "-p" ] };
+        (* tmux 3.8 only, where a closed pane reports no process. *)
+        { command = "set-hook"; flags = [ "-p" ] };
         { command = "respawn-pane"; flags = [ "-k" ] };
         { command = "display-message"; flags = [ "-p"; "-F" ] };
         { command = "kill-pane"; flags = [] };

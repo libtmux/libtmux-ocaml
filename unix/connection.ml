@@ -28,6 +28,9 @@ type lane = {
   mutable reserved : bool;
 }
 
+(* A pidfd the connection closes unless its user lets go of it first. *)
+type held = { mutable descriptor : Unix.file_descr option }
+
 type t = {
   owner : Domain.id;
   lane : lane;
@@ -44,6 +47,7 @@ type t = {
   mutable auxiliaries : lane list;
   mutable lane_slots : int;
   mutable cleanup_buffers : string list;
+  mutable held : held list;
   mutable on_close : unit -> unit;
   mutable exit_expected : bool;
 }
@@ -66,6 +70,19 @@ let release_auxiliary t lane =
         t.auxiliaries <- List.filter (fun item -> item != lane) t.auxiliaries))
     (fun () -> stop lane)
 
+let hold t fd =
+  let held = { descriptor = Some fd } in
+  t.held <- held :: t.held;
+  held
+
+let let_go t held =
+  Option.iter
+    (fun fd ->
+      held.descriptor <- None;
+      t.held <- List.filter (( != ) held) t.held;
+      cleanup_fd t.lane.io.cleanup Close_pidfd fd)
+    held.descriptor
+
 let close t =
   owner t;
   t.closed <- true;
@@ -73,6 +90,7 @@ let close t =
       Cleanup.run
         ([ t.on_close ]
         @ List.map (fun lane () -> release_auxiliary t lane) t.auxiliaries
+        @ List.map (fun held () -> let_go t held) t.held
         @ [
             (fun () -> t.auxiliaries <- []);
             (fun () -> stop t.lane);
@@ -245,6 +263,7 @@ let connect_process ?(timeout = 1.) ~io ~binary ~arguments ~initial endpoint =
       auxiliaries = [];
       lane_slots = 1;
       cleanup_buffers = [];
+      held = [];
       on_close = (fun () -> ());
       exit_expected = false;
     }

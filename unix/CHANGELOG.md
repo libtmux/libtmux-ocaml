@@ -6,7 +6,8 @@
   detached window, `wait` returns its exit status or signal, `screen` reads
   its visible rows, `stop` ends it with TERM then KILL and removes its pane,
   and `with_` does all of that around a function. `Program.wait` and
-  `Program.screen` take a cancellation token. `Program` needs tmux 3.7 or
+  `Program.screen` take a cancellation token. A pane another client respawned
+  gives `Error.Respawned` and stays as it is. `Program` needs tmux 3.7 or
   newer and returns `Error.Unsupported_version` on an older daemon. The screen
   can miss the end of the output of a program that exits right after writing
   it, on every tmux release measured (3.7 through 3.8). (#24)

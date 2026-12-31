@@ -29,14 +29,15 @@ let get = function
   | Ok value -> value
   | Error error -> failwith (Format.asprintf "%a" Error.pp error)
 
-let report label exit =
-  print_endline
-    (label ^ ": "
-    ^
-    match exit with
-    | Program.Exited status -> "exited " ^ Int.to_string status
-    | Signaled (Number number) -> "signal " ^ Int.to_string number
-    | Signaled (Name name) -> "signal " ^ name)
+let ending = function
+  | Program.Exited status -> "exited " ^ Int.to_string status
+  | Signaled (Number number) -> "signal " ^ Int.to_string number
+  | Signaled (Name name) -> "signal " ^ name
+
+let report label exit = print_endline (label ^ ": " ^ ending exit)
+
+let first_session capture =
+  Session.target (Iarray.get (Snapshot.sessions (get (capture ()))) 0)
 
 let contains text part =
   let length = String.length part in
@@ -216,6 +217,157 @@ let exercise backend ~binary ~socket ~script ~root =
   assert (Iarray.length (Snapshot.windows final) = 1);
   print_endline "cleanup: every program pane is gone, the session remains"
 
+(* Another client starts a process of its own in a program's pane. No call may
+   report that process's exit or screen as the program's, signal it or remove
+   its pane. *)
+(* Arguments of a shell that ignores the hangup, signals the channel "ready"
+   and stays. *)
+let deaf script ~binary ~socket =
+  [
+    "-c";
+    "trap '' HUP" ^ script
+    ^ "; \"$1\" -S \"$2\" wait-for -S ready; exec sleep 60";
+    "sh";
+    binary;
+    socket;
+  ]
+
+let gone pid =
+  let rec wait attempts =
+    match Unix.kill pid 0 with
+    | () when attempts > 0 ->
+        Unix.sleepf 0.01;
+        wait (attempts - 1)
+    | () -> failwith "the program still runs"
+    | exception Unix.Unix_error (Unix.ESRCH, _, _) -> ()
+  in
+  wait 200
+
+let respawned backend ~binary ~socket =
+  let run command = get (backend.run command) in
+  let session = first_session (fun () -> backend.run (Operations.capture ())) in
+  let start program args = get (backend.start ~session ~program args) in
+  let respawn ?(delay = "0") pane command =
+    let id = Pane.Id.to_string (Pane.Target.id pane) in
+    Unix.create_process "/bin/sh"
+      (Array.of_list
+         ([ "sh"; "-c"; "sleep \"$1\"; shift; exec \"$@\""; "sh"; delay ]
+         @ [ binary; "-S"; socket; "respawn-pane"; "-k"; "-t"; id ]
+         @ command))
+      Unix.stdin Unix.stdout Unix.stderr
+  in
+  let finished client =
+    match Unix.waitpid [] client with
+    | _, Unix.WEXITED 0 -> ()
+    | _ -> failwith "the other client failed"
+  in
+  let state pane = run (Operations.program_state pane) in
+  let running pane =
+    match state pane with
+    | Program.Running { pid = Some pid } -> pid
+    | Running _ | Ended _ -> failwith "no running process"
+  in
+  let rec ended pane =
+    match state pane with
+    | Program.Ended { closed = true; _ } -> ()
+    | Running _ | Ended _ ->
+        Unix.sleepf 0.002;
+        ended pane
+  in
+  let show label value result =
+    print_endline
+      (label ^ ": "
+      ^
+      match result with
+      | Ok result -> value result
+      | Error (Error.Respawned _) -> "respawned"
+      | Error error -> Format.asprintf "%a" Error.pp error)
+  in
+  (* What the other client started still runs, and only this removes it. *)
+  let untouched label pane pid =
+    assert (running pane = pid);
+    run (Operations.kill_pane pane);
+    print_endline (label ^ ": the other process runs on")
+  in
+
+  let program = start "/bin/cat" [] in
+  let pane = backend.pane program in
+  finished (respawn pane [ "/bin/cat" ]);
+  let pid = running pane in
+  show "respawned, wait" ending (backend.wait program);
+  show "respawned, screen" (fun _ -> "read") (backend.screen program);
+  show "respawned, stop" ending (backend.stop program);
+  untouched "respawned" pane pid;
+
+  List.iter
+    (fun (label, command) ->
+      let program = start "/bin/sh" [ "-c"; "exit 7" ] in
+      let pane = backend.pane program in
+      finished (respawn pane command);
+      ended pane;
+      show (label ^ ", wait") ending (backend.wait program);
+      show (label ^ ", stop") ending (backend.stop program);
+      ended pane;
+      run (Operations.kill_pane pane))
+    [
+      ("respawned and ended", [ "/bin/sh"; "-c"; "exit 5" ]);
+      ("same command again", []);
+    ];
+
+  let program = start "/bin/cat" [] in
+  let pane = backend.pane program in
+  let client = respawn ~delay:"0.2" pane [ "/bin/sh"; "-c"; "exit 0" ] in
+  show "respawned during a wait" ending (backend.wait ~timeout:5. program);
+  finished client;
+  show "stop after it" ending (backend.stop program);
+  run (Operations.kill_pane pane);
+
+  let owned = ref None in
+  let scope f =
+    backend.with_ ~session ~program:"/bin/cat" [] (fun program ->
+        let pane = backend.pane program in
+        finished (respawn pane [ "/bin/cat" ]);
+        owned := Some (pane, running pane);
+        f ())
+  in
+  let left label =
+    let pane, pid = Option.get !owned in
+    untouched label pane pid
+  in
+  show "respawned in a scope" Fun.id (scope (fun () -> "returned"));
+  left "that scope";
+  (match scope (fun () -> raise Exit) with
+  | exception Exit -> ()
+  | Ok () | Error _ -> failwith "scope swallowed its exception");
+  left "a scope that raised";
+
+  let program = start "/bin/sh" [ "-c"; "exit 7" ] in
+  let pane = backend.pane program in
+  show "ended before it, wait" ending (backend.wait program);
+  finished (respawn pane [ "/bin/cat" ]);
+  let pid = running pane in
+  show "ended before it, screen" (fun _ -> "read") (backend.screen program);
+  show "ended before it, stop" ending (backend.stop program);
+  show "ended before it, wait again" ending (backend.wait program);
+  untouched "ended before it" pane pid;
+  show "ended before it, stop without a pane" ending (backend.stop program);
+
+  (* A program that ignores the hangup outlives its terminal. *)
+  let shell script = start "/bin/sh" (deaf script ~binary ~socket) in
+  let program = shell " TERM" in
+  run (Operations.wait_for "ready");
+  let pane = backend.pane program in
+  let own = running pane in
+  finished (respawn pane [ "/bin/cat" ]);
+  let pid = running pane in
+  Unix.kill own 0;
+  show "outlives its pane, stop" ending (backend.stop ~grace:0.05 program);
+  gone own;
+  untouched "outlives its pane" pane pid;
+  let program = shell "; exec </dev/null >/dev/null 2>&1" in
+  run (Operations.wait_for "ready");
+  show "closed its terminal, stop" ending (backend.stop program)
+
 module U = Libtmux_unix
 module E = Libtmux_eio
 
@@ -238,9 +390,6 @@ let eio ?timeout ~binary endpoint f =
           Fun.protect
             ~finally:(fun () -> get (E.Client.close client))
             (fun () -> f client)))
-
-let first_session capture =
-  Session.target (Iarray.get (Snapshot.sessions (get (capture ()))) 0)
 
 (* A daemon older than the first release that runs a program: every call that
    starts one or reads one's exit must refuse it. *)
@@ -275,6 +424,11 @@ let raced client =
         run = (fun command -> U.Client.run client command);
         pause;
         shield = (fun f -> f ());
+        hold = (fun fd -> { descriptor = Some fd });
+        let_go =
+          (fun held ->
+            Option.iter Unix.close held.descriptor;
+            held.descriptor <- None);
         version = U.Client.version client;
         timeout = 1.;
       }
@@ -321,6 +475,10 @@ let () =
   (* A short exchange timeout keeps the abandoned window's life short. *)
   let timeout =
     if script = "abandoned" then Some (float_of_string root) else None
+  in
+  let exercise backend =
+    if script = "respawned" then respawned backend ~binary ~socket
+    else exercise backend ~binary ~socket ~script ~root
   in
   match (Sys.argv.(3), script) with
   | "unix", ("refused" | "abandoned") ->
@@ -374,8 +532,7 @@ let () =
                       with
                       | exception U.Cancellation.Cancelled -> Option.get !owned
                       | Ok () | Error _ -> failwith "scope ignored cancellation"));
-            }
-            ~binary ~socket ~script ~root)
+            })
   | _ ->
       eio ~binary endpoint (fun client ->
           exercise
@@ -414,5 +571,4 @@ let () =
                       with
                       | Ok () | Error _ -> failwith "scope ignored cancellation")
                     (fun () -> Eio.Promise.await owned));
-            }
-            ~binary ~socket ~script ~root)
+            })

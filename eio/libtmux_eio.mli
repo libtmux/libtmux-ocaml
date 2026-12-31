@@ -642,11 +642,21 @@ end
     an older daemon is refused. A program whose last output matters stays until
     that output is on the screen. The exit status and signal are exact. They are
     those of the process tmux started: a program that leaves a child behind is
-    finished when that first process is. *)
+    finished when that first process is.
+
+    Another client can respawn the program's pane, and the pane then belongs to
+    the process it started. {!Program.wait}, {!Program.screen}, {!Program.stop}
+    and {!Program.with_} return {!Libtmux.Error.Respawned}: they do not report
+    that process's exit or screen, signal it or remove its pane. The program is
+    the process whose ID the pane reports before {!Program.start} returns. One
+    respawn is missed, on tmux 3.8: a hook tmux runs for an event, such as
+    [pane-died], starts a process in the pane and that process has ended too.
+    Its exit and screen are then taken for the program's. *)
 module Program : sig
   type t
   (** One started program and the pane it runs in. The handle belongs to the
-      domain of the client that started it. *)
+      domain of the client that started it. It holds a file descriptor for the
+      program until the exit is known, {!stop} returns or the client closes. *)
 
   val start :
     ?cwd:string ->
@@ -678,8 +688,8 @@ module Program : sig
       near those limits, and a timeout closes the client: connect with a longer
       one for such a program.
 
-      A later failure removes the window before it returns. A failure that
-      closes the client cannot remove it, such as the
+      A later failure removes the window before it returns, unless its pane was
+      respawned. A failure that closes the client cannot remove it, such as the
       {!Libtmux.Error.Outcome_unknown} a failing hook of the daemon gives. What
       stays then depends on the step, and the error does not name it:
 
@@ -707,7 +717,8 @@ module Program : sig
       Eio's cancellation and leaves the program as it is. A known exit is
       returned again without I/O, including after {!stop}. A pane that something
       else removed has no exit to read: the result is
-      {!Libtmux.Error.No_such_entity}. *)
+      {!Libtmux.Error.No_such_entity}, and {!Libtmux.Error.Respawned} for a pane
+      that was respawned. *)
 
   val screen :
     ?scratch_dir:string ->
@@ -726,10 +737,14 @@ module Program : sig
       0.2), KILL; the result is how it ended: a {!Libtmux.Program.Signaled}
       exit, or the [Exited] status of a program that handles TERM and exits.
       Only the process tmux started is signalled; removing the pane then hangs
-      up whatever still holds its terminal. The pane is removed even when the
-      exit could not be read, and that failure is the result. A stopped program
-      returns its known exit again; when removal itself failed, call {!stop}
-      again. Cancelling the calling fiber does not interrupt the removal. *)
+      up whatever still holds its terminal. A pane that was respawned stays: the
+      program is ended if it outlived its terminal, and the result is
+      {!Libtmux.Error.Respawned}, also when {!wait} knows the program's exit.
+      The pane is checked just before it is removed, so a respawn between those
+      two commands goes with it. The pane is removed even when the exit could
+      not be read, and that failure is the result. A stopped program returns its
+      known exit again; when removal itself failed, call {!stop} again.
+      Cancelling the calling fiber does not interrupt the removal. *)
 
   val with_ :
     ?cwd:string ->

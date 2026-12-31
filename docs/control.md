@@ -131,6 +131,13 @@ Connect with a longer `timeout` before you start such a program.
 - `Program.with_` starts a program, runs a function on it and stops it on
   every exit of that function.
 
+Another client can respawn the program's pane. The pane then belongs to the
+process that client started: `wait`, `screen`, `stop` and `with_` return
+`Error.Respawned`, and leave that process and its pane alone. `stop` and
+`with_` still end a program that outlived its terminal. An exit `wait` has
+returned stays known. On tmux 3.8 one respawn can be missed, by a hook tmux
+runs for an event; [Compatibility](compatibility.md) describes it.
+
 The [program example](../examples/native_program.ml) starts a shell with one
 literal argument, waits until its output is on the screen, lets it exit and
 prints the first screen row and the exit status:

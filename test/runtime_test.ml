@@ -338,31 +338,56 @@ let program_exit_fields () =
     Io.protect (fun () -> Encoding.program_state ~pane:"%7" ("%7" :: fields))
   in
   let state =
+    let pid = Format.(pp_print_option pp_print_int) in
+    let exit formatter = function
+      | Program.Exited status -> Format.fprintf formatter "Exited(%d)" status
+      | Signaled (Number number) ->
+          Format.fprintf formatter "Signaled(%d)" number
+      | Signaled (Name name) -> Format.fprintf formatter "Signaled(%s)" name
+    in
     Alcotest.testable
       (fun formatter -> function
-        | Program.Running { pid } ->
-            Format.fprintf formatter "Running(%a)"
-              Format.(pp_print_option pp_print_int)
-              pid
-        | Ended (Exited status) -> Format.fprintf formatter "Exited(%d)" status
-        | Ended (Signaled (Number number)) ->
-            Format.fprintf formatter "Signaled(%d)" number
-        | Ended (Signaled (Name name)) ->
-            Format.fprintf formatter "Signaled(%s)" name)
+        | Program.Running state ->
+            Format.fprintf formatter "Running(%a)" pid state.pid
+        | Ended state ->
+            Format.fprintf formatter "%a(%a, closed: %b)" exit state.exit pid
+              state.pid state.closed)
       ( = )
+  in
+  let ended ?(pid = 41) ?(closed = true) exit =
+    Program.Ended { exit; pid = Some pid; closed }
   in
   let error = Alcotest.testable Error.pp ( = ) in
   List.iter
     (fun (label, fields, expected) ->
       Alcotest.(check (result state error)) label (Ok expected) (read fields))
     [
-      ("status", [ "1"; "7"; ""; "41" ], Program.Ended (Exited 7));
-      ("signal number", [ "1"; ""; "15"; "41" ], Ended (Signaled (Number 15)));
-      ("signal name", [ "1"; ""; "TERM"; "41" ], Ended (Signaled (Name "TERM")));
-      ("running", [ "0"; ""; ""; "41" ], Running { pid = Some 41 });
-      ("terminal closed first", [ "1"; ""; ""; "41" ], Running { pid = Some 41 });
-      ("collected first", [ "0"; "7"; ""; "41" ], Running { pid = None });
-      ("no process", [ "0"; ""; ""; "0" ], Running { pid = None });
+      ("status", [ "1"; "7"; ""; "41"; "" ], ended (Exited 7));
+      ( "signal number",
+        [ "1"; ""; "15"; "41"; "" ],
+        ended (Signaled (Number 15)) );
+      ( "signal name",
+        [ "1"; ""; "TERM"; "41"; "" ],
+        ended (Signaled (Name "TERM")) );
+      ("running", [ "0"; ""; ""; "41"; "" ], Running { pid = Some 41 });
+      ( "terminal closed first",
+        [ "1"; ""; ""; "41"; "" ],
+        Running { pid = Some 41 } );
+      ( "collected first",
+        [ "0"; "7"; ""; "41"; "" ],
+        ended ~closed:false (Exited 7) );
+      ("no process", [ "0"; ""; ""; "0"; "" ], Running { pid = None });
+      (* tmux 3.8 reports no process once the terminal is closed. *)
+      ("recorded process", [ "1"; "7"; ""; ""; "42" ], ended ~pid:42 (Exited 7));
+      ( "recorded process, running",
+        [ "0"; ""; ""; ""; "42" ],
+        Running { pid = Some 42 } );
+      ( "a reported process wins",
+        [ "0"; ""; ""; "41"; "42" ],
+        Running { pid = Some 41 } );
+      ( "unrecorded process",
+        [ "1"; "7"; ""; ""; "" ],
+        Ended { exit = Exited 7; pid = None; closed = true } );
     ];
   List.iter
     (fun fields ->
@@ -372,11 +397,12 @@ let program_exit_fields () =
         | Error (Error.Malformed_data _) -> true
         | Ok _ | Error _ -> false))
     [
-      [ "1"; "7"; "15"; "41" ];
-      [ "1"; "x"; ""; "41" ];
-      [ "2"; ""; ""; "41" ];
-      [ "0"; ""; ""; "x" ];
-      [ "1"; "7"; "" ];
+      [ "1"; "7"; "15"; "41"; "" ];
+      [ "1"; "x"; ""; "41"; "" ];
+      [ "2"; ""; ""; "41"; "" ];
+      [ "0"; ""; ""; "x"; "" ];
+      [ "0"; ""; ""; ""; "x" ];
+      [ "1"; "7"; ""; "41" ];
     ];
   (* tmux answers for a pane it cannot find, with every field empty. A reply
      naming another pane is refused the same way. *)
@@ -386,7 +412,7 @@ let program_exit_fields () =
         "another pane" true
         (Io.protect (fun () -> Encoding.program_state ~pane:"%7" fields)
         = Error (Error.No_such_entity { kind = "pane"; id = "%7" })))
-    [ [ ""; ""; ""; ""; "" ]; [ "%0"; "1"; "7"; ""; "41" ] ]
+    [ [ ""; ""; ""; ""; ""; "" ]; [ "%0"; "1"; "7"; ""; "41"; "" ] ]
 
 (* The gate reads the daemon's release before anything else, so an
    unsupported one never reaches tmux. *)
@@ -412,6 +438,8 @@ let program_gate () =
             Error Error.Closed);
         pause = (fun ~read:_ ~seconds:_ -> ());
         shield = (fun f -> f ());
+        hold = (fun fd -> { descriptor = Some fd });
+        let_go = (fun held -> Option.iter Unix.close held.descriptor);
         version;
         timeout = 1.;
       }

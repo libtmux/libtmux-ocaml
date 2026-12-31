@@ -416,6 +416,8 @@ module Program = struct
         run = (fun command -> Client.run client command);
         pause;
         shield = Eio.Cancel.protect;
+        hold = C.hold connection;
+        let_go = C.let_go connection;
         version = connection.version;
         timeout = connection.timeout;
       }

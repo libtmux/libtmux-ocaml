@@ -65,6 +65,12 @@
           ]
         },
         {
+          "command": "set-hook",
+          "flags": [
+            "-p"
+          ]
+        },
+        {
           "command": "respawn-pane",
           "flags": [
             "-k"

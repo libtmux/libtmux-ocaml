@@ -87,6 +87,9 @@ let error budget value =
         ( "no_such_entity",
           "target is absent",
           [ ("kind", text budget kind); ("id", text budget id) ] )
+    | Respawned { pane } ->
+        let pane, _ = bounded pane in
+        ("respawned", "pane was respawned", [ ("pane", text budget pane) ])
     | Command_failed { command; message } ->
         let command, _ = bounded command in
         ("command_failed", message, [ ("operation", text budget command) ])

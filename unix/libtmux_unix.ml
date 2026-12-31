@@ -160,6 +160,8 @@ module Program = struct
         run = (fun command -> Client.run ?cancel client command);
         pause;
         shield = (fun f -> f ());
+        hold = Connection.hold connection;
+        let_go = Connection.let_go connection;
         version = connection.version;
         timeout = connection.timeout;
       }

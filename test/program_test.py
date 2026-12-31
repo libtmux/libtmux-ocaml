@@ -44,6 +44,33 @@ EXPECTED = [
     "refused starts: windows created: 0",
     "cleanup: every program pane is gone, the session remains",
 ]
+# Two callers of one handle: a wait, and a stop that ends it.
+RACED = ["waited beside a stop: signal 15", "that stop: signal 15"]
+# Another client starts a process in the program's pane.
+RESPAWNED = [
+    "respawned, wait: respawned",
+    "respawned, screen: respawned",
+    "respawned, stop: respawned",
+    "respawned: the other process runs on",
+    "respawned and ended, wait: respawned",
+    "respawned and ended, stop: respawned",
+    "same command again, wait: respawned",
+    "same command again, stop: respawned",
+    "respawned during a wait: respawned",
+    "stop after it: respawned",
+    "respawned in a scope: respawned",
+    "that scope: the other process runs on",
+    "a scope that raised: the other process runs on",
+    "ended before it, wait: exited 7",
+    "ended before it, screen: respawned",
+    "ended before it, stop: respawned",
+    "ended before it, wait again: exited 7",
+    "ended before it: the other process runs on",
+    "ended before it, stop without a pane: exited 7",
+    "outlives its pane, stop: respawned",
+    "outlives its pane: the other process runs on",
+    "closed its terminal, stop: signal 15",
+]
 
 
 def listed(fixture: TmuxFixture) -> tuple[bytes, bytes, bytes]:
@@ -128,18 +155,26 @@ def documented(fixture: TmuxFixture, release: str, supported: bool) -> None:
     print(f"PASS {release}: the documented program, {expected.splitlines()[-1]}")
 
 
-def raced(fixture: TmuxFixture) -> list[str]:
-    """Stop a program from a second caller while the first waits for it."""
+def shared(
+    fixture: TmuxFixture, backend: str, mode: str, lines: list[str]
+) -> list[str]:
+    """Run one mode of the peer in which somebody else reaches the program too."""
     result = subprocess.run(
-        [str(peer), fixture.binary, str(fixture.socket), "unix", "raced", ""],
+        [
+            str(peer),
+            fixture.binary,
+            str(fixture.socket),
+            backend,
+            mode,
+            fixture.directory.name,
+        ],
         env=fixture.environment,
         capture_output=True,
         timeout=10,
         check=False,
     )
+    assert result.stdout.decode().splitlines() == lines, (result.stdout, result.stderr)
     assert result.returncode == 0, (fixture.binary, result.stderr)
-    lines = ["waited beside a stop: signal 15", "that stop: signal 15"]
-    assert result.stdout.decode().splitlines() == lines, result.stdout
     assert listed(fixture) == UNTOUCHED
     return lines
 
@@ -208,12 +243,16 @@ for binary in test_tmux_binaries():
                 outcome = "owned programs"
                 if supported:
                     ran(fixture, backend)
-                    # Both backends wait and stop through one runner.
-                    shared = raced(fixture) if backend == "unix" else []
-                    # The same daemon, reported as the newest release refused.
                     lines = (
                         EXPECTED
-                        + shared
+                        + shared(fixture, backend, "respawned", RESPAWNED)
+                        # Both backends wait and stop through one runner.
+                        + (
+                            shared(fixture, backend, "raced", RACED)
+                            if backend == "unix"
+                            else []
+                        )
+                        # The same daemon, reported as the newest release refused.
                         + refused(
                             fixture,
                             backend,

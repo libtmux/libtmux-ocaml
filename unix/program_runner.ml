@@ -8,12 +8,20 @@ type backend = {
   pause : read:Unix.file_descr list -> seconds:float -> unit;
   (* Keep bounded cleanup running when the caller is being cancelled. *)
   shield : 'a. (unit -> 'a) -> 'a;
+  (* Keep a descriptor until it is let go of or the client closes. *)
+  hold : Unix.file_descr -> Connection.held;
+  let_go : Connection.held -> unit;
   version : string;
   timeout : float;
 }
 
 type t = {
   created : Created.t;
+  (* The first process tmux reported for the program. A pane that reports
+     another one was respawned. *)
+  mutable pid : int option;
+  (* That process, while its exit is not known. *)
+  mutable process : Connection.held option;
   mutable exit : Program.exit option;
   mutable removed : bool;
 }
@@ -40,18 +48,76 @@ let positive name value =
 
 let live t = if t.removed then fail Error.Closed
 
+(* What tmux reports for the program. The state of a process another client
+   started in the pane is an error, never the program's state. *)
 let state backend t =
-  get (backend.run (Operations.program_state t.created.pane))
+  let state = get (backend.run (Operations.program_state t.created.pane)) in
+  let (Program.Running { pid } | Ended { pid; _ }) = state in
+  if t.pid <> None && pid <> t.pid then
+    fail
+      (Error.Respawned
+         { pane = Pane.Id.to_string (Pane.Target.id t.created.pane) });
+  state
 
+let let_go backend t =
+  Option.iter backend.let_go t.process;
+  t.process <- None
+
+(* Remove the pane unless it was respawned: what runs there now is not the
+   program. *)
 let remove backend t =
   if not t.removed then (
-    (match backend.run (Operations.kill_pane t.created.pane) with
-    | Ok () -> ()
-    | Error (Error.Command_failed { message; _ })
+    (match
+       if t.pid <> None then ignore (state backend t : Program.state);
+       get (backend.run (Operations.kill_pane t.created.pane))
+     with
+    | () | (exception Failure (Error.No_such_entity _)) -> ()
+    | exception Failure (Error.Command_failed { message; _ })
       when String.starts_with ~prefix:"can't find pane" message ->
-        ()
-    | Error cause -> fail cause);
-    t.removed <- true)
+        ());
+    t.removed <- true;
+    let_go backend t)
+
+(* Have the pane record every process tmux starts in it, by a hook only tmux
+   3.8 has. That release drops the process ID of a pane whose terminal is
+   closed, so an ended replacement would read as the program. *)
+let record_processes backend pane =
+  let name = "pane-created" in
+  if Result.is_ok (Options.describe ~version:backend.version name) then
+    let id = Pane.Id.to_string (Pane.Target.id pane) in
+    let option = Command_encoding.program_pid in
+    let arguments = [ "-p"; "-F"; "-t"; id; option; "#{pane_pid}" ] in
+    get
+      (backend.run
+         (Operations.set_hook (Options.Pane pane) ~name
+            [ { name = "set-option"; arguments } ]))
+
+(* Record the process tmux started, and hold it by pidfd while it runs: two
+   reads around the open agree on a program tmux has not collected, so the PID
+   cannot have been reused in between. *)
+let identify backend t =
+  match state backend t with
+  | Program.Running { pid = None } | Ended { pid = None; _ } ->
+      fail (Error.Malformed_data "the program's pane reports no process ID")
+  | Running { pid = Some pid } | Ended { pid = Some pid; _ } -> (
+      t.pid <- Some pid;
+      match Linux.pidfd_open pid with
+      | exception Unix.Unix_error (Unix.ESRCH, _, _) -> ()
+      | fd -> (
+          t.process <- Some (backend.hold fd);
+          match state backend t with
+          | Running _ -> ()
+          | Ended _ -> let_go backend t))
+
+(* The pidfd names the program whatever its pane holds. *)
+let signal t ~kill =
+  match t.process with
+  | None | Some { descriptor = None } -> ()
+  | Some { descriptor = Some fd } -> (
+      try Linux.pidfd_send_signal fd ~kill with
+      | Unix.Unix_error (Unix.ESRCH, _, _) -> ()
+      | Unix.Unix_error (Unix.EPERM, _, _) ->
+          fail (Error.Unsupported "signalling a program of another user"))
 
 let start backend ?cwd ?environment ~session ~program args =
   List.iter
@@ -66,8 +132,8 @@ let start backend ?cwd ?environment ~session ~program args =
   ignore
     (Engine.encoded "respawn-pane"
        ([ "-t"; "%4294967295"; "-k" ] @ flags @ ("--" :: argv)));
-  (* The program replaces the placeholder within four exchanges, each bounded by
-     the timeout. *)
+  (* The program replaces the placeholder within five exchanges, each bounded
+     by the timeout. *)
   let seconds =
     Float.to_int (Float.min 86_400. (Float.ceil (8. *. backend.timeout)))
   in
@@ -76,73 +142,69 @@ let start backend ?cwd ?environment ~session ~program args =
       (backend.run
          (Operations.create_window ~spawn:(placeholder ~seconds) session))
   in
-  let t = { created; exit = None; removed = false } in
-  let retain name value =
-    Operations.set_option (Options.Pane created.pane) ~name value
+  let t =
+    { created; pid = None; process = None; exit = None; removed = false }
+  in
+  let scope = Options.Pane created.pane in
+  let set name value =
+    get (backend.run (Operations.set_option scope ~name value))
   in
   match
-    List.iter
-      (fun command -> get (backend.run command))
-      [
-        (* The default format draws a status line over the program's screen. *)
-        retain "remain-on-exit-format" (Options.Text "");
-        (* From here the placeholder's end no longer closes the window. *)
-        retain "remain-on-exit" (Options.Choice "on");
-        Operations.respawn_pane ~kill_running:true created.pane spawn;
-      ]
+    (* The default format draws a status line over the program's screen. *)
+    set "remain-on-exit-format" (Options.Text "");
+    record_processes backend created.pane;
+    (* From here the placeholder's end no longer closes the window. *)
+    set "remain-on-exit" (Options.Choice "on");
+    get
+      (backend.run
+         (Operations.respawn_pane ~kill_running:true created.pane spawn));
+    identify backend t
   with
   | () -> t
   | exception exn ->
       let bt = Printexc.get_raw_backtrace () in
       Cleanup.protect
-        ~finally:(fun () -> backend.shield (fun () -> remove backend t))
+        ~finally:(fun () ->
+          backend.shield (fun () ->
+              Cleanup.run
+                [ (fun () -> remove backend t); (fun () -> let_go backend t) ]))
         (fun () -> Printexc.raise_with_backtrace exn bt)
 
-(* Run [f] on a pidfd for the process tmux reports, when two reads around the
-   open agree on a program tmux has not collected: the PID cannot have been
-   reused in between. *)
-let with_process backend t pid f =
-  match Linux.pidfd_open pid with
-  | exception Unix.Unix_error _ -> ()
-  | fd ->
+let remaining ~deadline =
+  let seconds = deadline -. Linux.now () in
+  if seconds <= 0. then fail Error.Deadline_exceeded;
+  seconds
+
+(* Wait until the program's process is gone. This polls a duplicate, because
+   another caller can let go of the descriptor meanwhile. Any other wake-up is
+   the daemon or a cancellation: [check] lets either one end the wait. *)
+let follow backend t ~deadline ~check =
+  match t.process with
+  | None | Some { descriptor = None } -> ()
+  | Some { descriptor = Some fd } ->
+      let fd = Unix.dup ~cloexec:true fd in
       Fun.protect
         ~finally:(fun () -> close_fd fd)
         (fun () ->
-          match state backend t with
-          | Program.Running { pid = Some current } when current = pid -> f fd
-          | Running _ | Ended _ -> ())
+          while Linux.pidfd_alive fd do
+            backend.pause ~read:[ fd ] ~seconds:(remaining ~deadline);
+            if Linux.pidfd_alive fd then check ()
+          done)
 
 let await_exit backend t ~deadline =
-  let remaining () =
-    let seconds = deadline -. Linux.now () in
-    if seconds <= 0. then fail Error.Deadline_exceeded;
-    seconds
-  in
   (* tmux reports the exit shortly after the process is gone. *)
   let rec reported interval =
     match state backend t with
-    | Program.Ended exit -> exit
-    | Running _ ->
-        backend.pause ~read:[] ~seconds:(Float.min interval (remaining ()));
+    | Program.Ended { exit; closed = true; _ } -> exit
+    | Running _ | Ended _ ->
+        backend.pause ~read:[]
+          ~seconds:(Float.min interval (remaining ~deadline));
         reported (Float.min 0.05 (interval *. 2.))
   in
-  match state backend t with
-  | Program.Ended exit -> exit
-  | Running { pid = None } -> reported 0.001
-  | Running { pid = Some pid } ->
-      with_process backend t pid (fun fd ->
-          let rec exited () =
-            if Linux.pidfd_alive fd then (
-              backend.pause ~read:[ fd ] ~seconds:(remaining ());
-              (* Any other wake-up is the daemon or a cancellation: asking
-                 again lets either one end the wait. *)
-              if Linux.pidfd_alive fd then
-                match state backend t with
-                | Running { pid = Some current } when current = pid -> exited ()
-                | Running _ | Ended _ -> ())
-          in
-          exited ());
-      reported 0.001
+  let check () = ignore (state backend t : Program.state) in
+  check ();
+  follow backend t ~deadline ~check;
+  reported 0.001
 
 let exited backend t ~deadline =
   match t.exit with
@@ -152,6 +214,7 @@ let exited backend t ~deadline =
       match await_exit backend t ~deadline with
       | exit ->
           t.exit <- Some exit;
+          let_go backend t;
           exit
       | exception (Failure _ as exn) -> (
           let bt = Printexc.get_raw_backtrace () in
@@ -173,20 +236,15 @@ let screen backend ?scratch_dir t =
   | None ->
       fail (Error.No_such_entity { kind = "pane"; id = Pane.Id.to_string id })
   | Some pane ->
-      get
-        (backend.run
-           (Operations.capture_text ?scratch_dir pane ~start:0
-              ~end_:(Pane.height pane - 1)))
-
-let signal backend t ~kill =
-  match state backend t with
-  | Program.Ended _ | Running { pid = None } -> ()
-  | Running { pid = Some pid } ->
-      with_process backend t pid (fun fd ->
-          try Linux.pidfd_send_signal fd ~kill with
-          | Unix.Unix_error (Unix.ESRCH, _, _) -> ()
-          | Unix.Unix_error (Unix.EPERM, _, _) ->
-              fail (Error.Unsupported "signalling a program of another user"))
+      let rows =
+        get
+          (backend.run
+             (Operations.capture_text ?scratch_dir pane ~start:0
+                ~end_:(Pane.height pane - 1)))
+      in
+      (* A pane that still holds the program held it when the rows were read. *)
+      ignore (state backend t : Program.state);
+      rows
 
 (* TERM, then KILL after the grace. KILL cannot be refused, so what remains is
    tmux reporting it, bounded like any exchange with the daemon. *)
@@ -195,11 +253,30 @@ let terminate backend t ~grace =
   | Some exit -> exit
   | None -> (
       live t;
-      signal backend t ~kill:false;
-      try exited backend t ~deadline:(Linux.now () +. grace)
-      with Failure Error.Deadline_exceeded ->
-        signal backend t ~kill:true;
-        exited backend t ~deadline:(Linux.now () +. backend.timeout))
+      let lost = function
+        | Failure (Error.Respawned _ | Error.No_such_entity _) -> true
+        | _ -> false
+      in
+      let check () =
+        try ignore (state backend t : Program.state)
+        with exn when lost exn -> ()
+      in
+      check ();
+      signal t ~kill:false;
+      let deadline = Linux.now () +. grace in
+      try
+        try exited backend t ~deadline
+        with Failure Error.Deadline_exceeded ->
+          signal t ~kill:true;
+          exited backend t ~deadline:(Linux.now () +. backend.timeout)
+      with exn when lost exn ->
+        (* No pane reports the program's end any more, and a program can
+           outlive its terminal. *)
+        let bt = Printexc.get_raw_backtrace () in
+        (try follow backend t ~deadline ~check
+         with Failure Error.Deadline_exceeded -> signal t ~kill:true);
+        let_go backend t;
+        Printexc.raise_with_backtrace exn bt)
 
 let stop backend ~grace t =
   positive "program stop grace" grace;
