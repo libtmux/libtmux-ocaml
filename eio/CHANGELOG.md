@@ -7,9 +7,10 @@
   its visible rows, `stop` ends it with TERM then KILL and removes its pane,
   and `with_` does all of that around a function. Cancelling a waiter leaves
   the program running; `Program.with_` finishes its cleanup under
-  cancellation. The screen can miss the end of the output of a program that
-  exits right after writing it, on every tmux release tested (3.3a through
-  3.8). (#24)
+  cancellation. `Program` needs tmux 3.6 or newer and returns
+  `Error.Unsupported_version` on an older daemon. The screen can miss the end
+  of the output of a program that exits right after writing it, on every tmux
+  release measured (3.6b through 3.8). (#24)
 - Preserve rendered-wait errors and cancellation when subscription cleanup
   fails; report cleanup failure before success or renewed coverage.
 - Retain connection and subscription cleanup results; overlapping Eio closes

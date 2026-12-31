@@ -621,6 +621,10 @@ end
     and literal arguments, wait for its exit status or signal, read its final
     screen, stop it and remove what the start created.
 
+    A program needs tmux 3.6 or newer. On an older daemon {!Program.start} and
+    {!Program.with_} return {!Libtmux.Error.Unsupported_version} and create
+    nothing.
+
     A program runs in a new detached window of a session the caller chose. That
     window's one pane belongs to the program; the session and everything else in
     it stay the caller's, and {!Program.stop} and {!Program.with_} remove that
@@ -631,11 +635,11 @@ end
     terminal, so the screen shows them merged and rendered, not as the bytes
     written. The end of that output can be missing from the screen when the
     program exits right after writing it: tmux closes the terminal when it
-    collects the program. This happens on every tmux release tested, 3.3a
-    through 3.8, and more often before 3.7. A program whose last output matters
-    stays until that output is on the screen. The exit status and signal are
-    exact. They are those of the process tmux started: a program that leaves a
-    child behind is finished when that first process is. *)
+    collects the program. This happens on every tmux release it was measured on,
+    3.6b through 3.8, and more often before 3.7. A program whose last output
+    matters stays until that output is on the screen. The exit status and signal
+    are exact. They are those of the process tmux started: a program that leaves
+    a child behind is finished when that first process is. *)
 module Program : sig
   type t
   (** One started program and the pane it runs in. The handle belongs to the
@@ -658,9 +662,9 @@ module Program : sig
       The pane is created first and told to keep its exit, and only then is the
       program started in it, so a program that exits at once is still observed.
       An invalid program, directory or environment returns
-      {!Libtmux.Error.Invalid_input}, and a daemon whose release cannot keep a
-      pane's exit returns {!Libtmux.Error.Unsupported_version}; neither creates
-      a window. A later failure removes the window before it returns. *)
+      {!Libtmux.Error.Invalid_input}, and a daemon older than tmux 3.6 returns
+      {!Libtmux.Error.Unsupported_version}; neither creates a window. A later
+      failure removes the window before it returns. *)
 
   val pane : t -> Libtmux.Pane.target
   (** The program's pane, without I/O. It stays valid until {!stop}. *)

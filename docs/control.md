@@ -96,7 +96,9 @@ The [recovery example](recovery.md) keeps its report outside connection lifetime
 a new detached window of a session you choose. tmux executes the program
 itself: no shell reads its name or an argument. The pane is told to keep its
 exit before the program starts, so a program that exits at once is still
-observed.
+observed. A program needs tmux 3.6 or newer: on an older daemon
+`Program.start` and `Program.with_` return `Error.Unsupported_version` and
+create nothing.
 
 - `Program.wait` follows the program's process and returns `Exited status` or
   `Signaled signal`. A timeout leaves the program running.
@@ -111,8 +113,8 @@ observed.
 
 Drive an interactive program with `Client.send_text` and
 `Client.wait_for_text` on `Program.pane`. [Compatibility](compatibility.md)
-records when the screen can miss the end of a program's output, which happens
-on every tmux release tested.
+records why older releases are refused and when the screen can miss the end of
+a program's output, which happens on every tmux release measured.
 
 ## Recover deliberately
 
