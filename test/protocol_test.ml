@@ -162,7 +162,7 @@ let supported_releases () =
         (fun (capability : Libtmux__Capabilities.t) ->
           Alcotest.(check bool)
             (capability.id ^ " on " ^ version)
-            true
+            (not (List.mem version [ "3.3a"; "3.4"; "3.5"; "3.5a" ]))
             (Libtmux__Capabilities.supported capability ~version))
         Libtmux__Capabilities.all)
     [

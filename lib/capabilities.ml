@@ -13,9 +13,13 @@ type t = {
 }
 
 (* The release list is the one the connection's version check admits, so the
-   floor and every [since] below move with it. *)
+   floor moves with it. *)
 let floor =
   match Option_catalog.versions with release :: _ -> release | [] -> ""
+
+(* A release of that list. Older ones can report a finished program as still
+   running; docs/compatibility.md gives the reason. *)
+let program_since = "3.6"
 
 (* The error a backend returns when [supported] is false. *)
 let refusal = "Libtmux.Error.t.Unsupported_version"
@@ -32,7 +36,7 @@ let program_argv =
     summary =
       "Start a program in a pane from an executable and literal arguments that \
        no shell reads.";
-    since = floor;
+    since = program_since;
     handling = Refuse;
     error = refusal;
     apis = program [ "start"; "with_" ];
@@ -46,7 +50,7 @@ let program_owned =
     summary =
       "Start a program in a pane the call creates, wait for its exit status or \
        signal, read its final screen, stop it and remove the pane.";
-    since = floor;
+    since = program_since;
     handling = Refuse;
     error = refusal;
     apis = program [ "start"; "wait"; "screen"; "stop"; "with_" ];

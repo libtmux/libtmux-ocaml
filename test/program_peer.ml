@@ -158,22 +158,17 @@ let exercise backend ~binary ~socket ~script ~root =
   assert (Iarray.length (Snapshot.windows final) = 1);
   print_endline "cleanup: every program pane is gone, the session remains"
 
-(* A daemon below the floor: the connection refuses it, so no program call is
-   reached. Were it admitted, the start must refuse it too. *)
-let refused connect ~start ~close =
-  match connect () with
-  | Error (Error.Unsupported_version version) ->
-      print_endline ("refused at connection: tmux " ^ version)
-  | Error error -> failwith (Format.asprintf "%a" Error.pp error)
-  | Ok client ->
-      Fun.protect
-        ~finally:(fun () -> get (close client))
-        (fun () ->
-          match start client with
-          | Error (Error.Unsupported_version version) ->
-              print_endline ("refused at start: tmux " ^ version)
-          | Error error -> failwith (Format.asprintf "%a" Error.pp error)
-          | Ok () -> print_endline "started a program")
+(* A daemon older than the first release that runs a program: every call that
+   starts one must refuse it. *)
+let refused calls =
+  List.iter
+    (fun (name, call) ->
+      match call () with
+      | Error (Error.Unsupported_version version) ->
+          print_endline (name ^ " refused: tmux " ^ version)
+      | Error error -> failwith (Format.asprintf "%a" Error.pp error)
+      | Ok () -> print_endline (name ^ " ran a program"))
+    calls
 
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
@@ -183,33 +178,50 @@ let () =
     Session.target (Iarray.get (Snapshot.sessions (get (capture ()))) 0)
   in
   if script = "refused" then
+    let program = "/bin/cat" in
     if Sys.argv.(3) = "unix" then
       let module U = Libtmux_unix in
-      refused
-        (fun () -> U.Client.connect ~binary endpoint)
-        ~close:U.Client.close
-        ~start:(fun client ->
-          Result.map ignore
-            (U.Program.start client
-               ~session:(first_session (fun () -> U.Client.capture client))
-               ~program:"/bin/cat" []))
+      let client = get (U.Client.connect ~binary endpoint) in
+      Fun.protect
+        ~finally:(fun () -> get (U.Client.close client))
+        (fun () ->
+          let session = first_session (fun () -> U.Client.capture client) in
+          refused
+            [
+              ( "Program.start",
+                fun () ->
+                  Result.map ignore
+                    (U.Program.start client ~session ~program []) );
+              ( "Program.with_",
+                fun () -> U.Program.with_ client ~session ~program [] ignore );
+            ])
     else
       let module E = Libtmux_eio in
       Eio_main.run (fun env ->
           Eio.Switch.run (fun sw ->
-              refused
+              let client =
+                get
+                  (E.Client.connect ~sw ~binary
+                     ~process_mgr:(Eio.Stdenv.process_mgr env)
+                     ~mono_clock:(Eio.Stdenv.mono_clock env)
+                     endpoint)
+              in
+              Fun.protect
+                ~finally:(fun () -> get (E.Client.close client))
                 (fun () ->
-                  E.Client.connect ~sw ~binary
-                    ~process_mgr:(Eio.Stdenv.process_mgr env)
-                    ~mono_clock:(Eio.Stdenv.mono_clock env)
-                    endpoint)
-                ~close:E.Client.close
-                ~start:(fun client ->
-                  Result.map ignore
-                    (E.Program.start client
-                       ~session:
-                         (first_session (fun () -> E.Client.capture client))
-                       ~program:"/bin/cat" []))))
+                  let session =
+                    first_session (fun () -> E.Client.capture client)
+                  in
+                  refused
+                    [
+                      ( "Program.start",
+                        fun () ->
+                          Result.map ignore
+                            (E.Program.start client ~session ~program []) );
+                      ( "Program.with_",
+                        fun () ->
+                          E.Program.with_ client ~session ~program [] ignore );
+                    ])))
   else if Sys.argv.(3) = "unix" then
     let module U = Libtmux_unix in
     let client = get (U.Client.connect ~binary endpoint) in

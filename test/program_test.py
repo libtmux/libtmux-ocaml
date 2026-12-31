@@ -1,6 +1,7 @@
-"""Outer: programs started, awaited, stopped and removed through Unix and Eio."""
+"""Outer: programs run to removal, or refused on an older tmux, in Unix and Eio."""
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -9,7 +10,10 @@ from support.tmux_fixture import TmuxFixture, test_tmux_binaries
 build = Path(__file__).resolve().parents[1] / "_build/default/test"
 peer = build / "program_peer.exe"
 standin = build / "tmux_standin.exe"
-BELOW_FLOOR = "3.3"
+# The first release that runs a program, and the newest one before it.
+SINCE = (3, 6, "")
+BELOW_SINCE = "3.5a"
+UNTOUCHED = (b"$0 fixture\n", b"fixture @0 %0 0\n", b"")
 ARGUMENTS = ["a b", "$HOME", "", "semi;", ";", "#{pid}", "-x"]
 EXPECTED = [
     "exits at once: exited 7",
@@ -28,92 +32,118 @@ EXPECTED = [
     "cancellation: program kept, scope removed",
     "cleanup: every program pane is gone, the session remains",
 ]
+
+
+def listed(fixture: TmuxFixture) -> tuple[bytes, bytes, bytes]:
+    panes = "#{session_name} #{window_id} #{pane_id} #{pane_dead}"
+    return (
+        fixture.command("list-sessions", "-F", "#{session_id} #{session_name}").stdout,
+        fixture.command("list-panes", "-a", "-F", panes).stdout,
+        fixture.command("list-clients").stdout,
+    )
+
+
+def refused(
+    fixture: TmuxFixture,
+    backend: str,
+    binary: str,
+    release: str,
+    environment: dict[str, str],
+) -> list[str]:
+    result = subprocess.run(
+        [str(peer), binary, str(fixture.socket), backend, "refused", ""],
+        env=environment,
+        capture_output=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 0, (binary, backend, result.stderr)
+    lines = [
+        f"{call} refused: tmux {release}" for call in ["Program.start", "Program.with_"]
+    ]
+    assert result.stdout.decode().splitlines() == lines, result.stdout
+    assert listed(fixture) == UNTOUCHED
+    return lines
+
+
+def ran(fixture: TmuxFixture, backend: str) -> None:
+    root = Path(fixture.directory.name)
+    # The program records what it was given, prints to both streams and
+    # exits only once tmux shows that output, so the final screen is
+    # the same on every release.
+    script = root / "program ; ignored"
+    script.write_text(
+        "#!/usr/bin/python3\n"
+        "import json, os, pathlib, subprocess, sys\n"
+        "pathlib.Path(os.environ['LIBTMUX_TEST_RECEIPT']).write_text("
+        "json.dumps(dict(argv=sys.argv, cwd=os.getcwd())))\n"
+        "print('stdout λ', flush=True)\n"
+        "print('stderr', file=sys.stderr, flush=True)\n"
+        f"show = {[fixture.binary, '-S', str(fixture.socket), 'capture-pane', '-p', '-t']!r}\n"
+        "while 'stderr' not in subprocess.run(show + [os.environ['TMUX_PANE']],"
+        " capture_output=True, check=True, text=True).stdout:\n"
+        "    pass\n"
+        "sys.exit(7)\n"
+    )
+    script.chmod(0o700)
+    result = subprocess.run(
+        [
+            str(peer),
+            fixture.binary,
+            str(fixture.socket),
+            backend,
+            str(script),
+            str(root),
+        ],
+        env=fixture.environment,
+        capture_output=True,
+        # A bound, not a target: the peer starts eleven programs, two of
+        # them Python.
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 0, (
+        fixture.binary,
+        backend,
+        result.stdout,
+        result.stderr,
+    )
+    assert result.stdout.decode().splitlines() == EXPECTED, result.stdout
+    assert json.loads((root / "argv.json").read_text()) == {
+        "argv": [str(script), *ARGUMENTS],
+        "cwd": str(root),
+    }
+    assert json.loads((root / "single.json").read_text())["argv"] == [str(script)]
+    assert listed(fixture) == UNTOUCHED
+
+
 for binary in test_tmux_binaries():
     for backend in ["unix", "eio"]:
         with TmuxFixture(binary) as fixture:
-            root = Path(fixture.directory.name)
-            before = fixture.command(
-                "list-panes", "-a", "-F", "#{session_name} #{pane_id} #{pane_dead}"
-            ).stdout
-            # The program records what it was given, prints to both streams and
-            # exits only once tmux shows that output, so the final screen is
-            # the same on every release.
-            script = root / "program ; ignored"
-            script.write_text(
-                "#!/usr/bin/python3\n"
-                "import json, os, pathlib, subprocess, sys\n"
-                "pathlib.Path(os.environ['LIBTMUX_TEST_RECEIPT']).write_text("
-                "json.dumps(dict(argv=sys.argv, cwd=os.getcwd())))\n"
-                "print('stdout λ', flush=True)\n"
-                "print('stderr', file=sys.stderr, flush=True)\n"
-                f"show = {[fixture.binary, '-S', str(fixture.socket), 'capture-pane', '-p', '-t']!r}\n"
-                "while 'stderr' not in subprocess.run(show + [os.environ['TMUX_PANE']],"
-                " capture_output=True, check=True, text=True).stdout:\n"
-                "    pass\n"
-                "sys.exit(7)\n"
-            )
-            script.chmod(0o700)
-            result = subprocess.run(
-                [
-                    str(peer),
-                    fixture.binary,
-                    str(fixture.socket),
-                    backend,
-                    str(script),
-                    str(root),
-                ],
-                env=fixture.environment,
-                capture_output=True,
-                # A bound, not a target: the peer starts eleven programs, two of
-                # them Python.
-                timeout=10,
-                check=False,
-            )
-            assert result.returncode == 0, (
-                binary,
-                backend,
-                result.stdout,
-                result.stderr,
-            )
-            assert result.stdout.decode().splitlines() == EXPECTED, result.stdout
-            assert json.loads((root / "argv.json").read_text()) == {
-                "argv": [str(script), *ARGUMENTS],
-                "cwd": str(root),
-            }
-            assert json.loads((root / "single.json").read_text())["argv"] == [
-                str(script)
-            ]
-            assert (
-                fixture.command(
-                    "list-panes", "-a", "-F", "#{session_name} #{pane_id} #{pane_dead}"
-                ).stdout
-                == before
-                == b"fixture %0 0\n"
-            )
-            assert fixture.command("list-clients").stdout == b""
-            # The same daemon, reported as the newest release below the floor.
-            refused = subprocess.run(
-                [str(peer), str(standin), str(fixture.socket), backend, "refused", ""],
-                env=dict(
-                    fixture.environment,
-                    LIBTMUX_STANDIN_TMUX=fixture.binary,
-                    LIBTMUX_STANDIN_VERSION=BELOW_FLOOR,
-                ),
-                capture_output=True,
-                timeout=10,
-                check=False,
-            )
-            assert refused.returncode == 0, (binary, backend, refused.stderr)
-            below = f"refused at connection: tmux {BELOW_FLOOR}"
-            assert refused.stdout.decode().splitlines() == [below], refused.stdout
-            assert (
-                fixture.command(
-                    "list-panes", "-a", "-F", "#{session_name} #{pane_id} #{pane_dead}"
-                ).stdout
-                == before
-            )
-            assert fixture.command("list-clients").stdout == b""
             release = fixture.command("-V").stdout.decode().split()[-1]
-            for line in [*EXPECTED, below]:
+            numbered = re.fullmatch(r"(\d+)\.(\d+)([a-z]?)", release)
+            assert numbered, release
+            assert listed(fixture) == UNTOUCHED
+            outcome = "owned programs"
+            if (int(numbered[1]), int(numbered[2]), numbered[3]) < SINCE:
+                outcome += " refused"
+                lines = refused(
+                    fixture, backend, fixture.binary, release, fixture.environment
+                )
+            else:
+                ran(fixture, backend)
+                # The same daemon, reported as the newest release refused.
+                lines = EXPECTED + refused(
+                    fixture,
+                    backend,
+                    str(standin),
+                    BELOW_SINCE,
+                    dict(
+                        fixture.environment,
+                        LIBTMUX_STANDIN_TMUX=fixture.binary,
+                        LIBTMUX_STANDIN_VERSION=BELOW_SINCE,
+                    ),
+                )
+            for line in lines:
                 print(f"{release} {backend}: {line}")
-            print(f"PASS {release} {backend}: owned programs")
+            print(f"PASS {release} {backend}: {outcome}")

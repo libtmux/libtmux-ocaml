@@ -426,20 +426,20 @@ let program_gate () =
         true
         (start version = Error (Error.Unsupported_version version));
       Alcotest.(check int) "no command reached tmux" 0 !commands)
-    [ "3.2a"; "3.3"; "3.9" ];
+    [ "3.2a"; "3.3"; "3.3a"; "3.4"; "3.5"; "3.5a"; "3.9" ];
   Alcotest.(check bool)
     "invalid program" true
     (match
        Io.protect (fun () ->
-           ignore (Runner.start (backend "3.3a") ~session ~program:"" []))
+           ignore (Runner.start (backend "3.6") ~session ~program:"" []))
      with
     | Error (Error.Invalid_input _) -> true
     | Ok () | Error _ -> false);
   Alcotest.(check int) "no command for an invalid program" 0 !commands;
   Alcotest.(check bool)
-    "the floor is admitted" true
-    (start "3.3a" = Error Error.Closed);
-  Alcotest.(check int) "the floor reaches tmux" 1 !commands
+    "tmux 3.6 is admitted" true
+    (start "3.6" = Error Error.Closed);
+  Alcotest.(check int) "tmux 3.6 reaches tmux" 1 !commands
 
 let () =
   Alcotest.run "native resources"
