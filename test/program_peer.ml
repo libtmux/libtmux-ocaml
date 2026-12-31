@@ -117,6 +117,22 @@ let exercise backend ~binary ~socket ~script ~root =
   report "stopped ignoring TERM" (get (backend.stop ~grace:0.05 program));
   assert (gone (backend.pane program));
 
+  (* A program that handles TERM ends as it chooses. *)
+  let program =
+    start "/bin/sh"
+      [
+        "-c";
+        "trap 'exit 3' TERM; \"$1\" -S \"$2\" wait-for -S handles; while :; do \
+         sleep 0.01; done";
+        "sh";
+        binary;
+        socket;
+      ]
+  in
+  run (Operations.wait_for "handles");
+  report "stopped handling TERM" (get (backend.stop ~grace:5. program));
+  assert (gone (backend.pane program));
+
   let program = start "/bin/cat" [] in
   let lost =
     Error

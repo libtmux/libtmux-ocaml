@@ -31,6 +31,7 @@ EXPECTED = [
     "stopped again: signal 15",
     "waited after stop: signal 15",
     "stopped ignoring TERM: signal 9",
+    "stopped handling TERM: exited 3",
     "removed by another caller: no exit, nothing left to remove",
     "scope: pane removed on return and on exception",
     "stopped after cancelled wait: signal 15",

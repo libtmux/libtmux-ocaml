@@ -1004,12 +1004,13 @@ module Program : sig
   val stop : ?grace:float -> t -> (Libtmux.Program.exit, Libtmux.Error.t) result
   (** End the program if it still runs, then remove its pane. A running program
       is sent TERM and, when it has not ended after [grace] seconds (default
-      0.2), KILL; the result is how it ended, a {!Libtmux.Program.Signaled} exit
-      for a program this call ended. Only the process tmux started is signalled;
-      removing the pane then hangs up whatever still holds its terminal. The
-      pane is removed even when the exit could not be read, and that failure is
-      the result. A stopped program returns its known exit again; when removal
-      itself failed, call {!stop} again. *)
+      0.2), KILL; the result is how it ended: a {!Libtmux.Program.Signaled}
+      exit, or the [Exited] status of a program that handles TERM and exits.
+      Only the process tmux started is signalled; removing the pane then hangs
+      up whatever still holds its terminal. The pane is removed even when the
+      exit could not be read, and that failure is the result. A stopped program
+      returns its known exit again; when removal itself failed, call {!stop}
+      again. *)
 
   val with_ :
     ?cwd:string ->
