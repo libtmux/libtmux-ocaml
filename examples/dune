@@ -24,8 +24,10 @@
  (libraries libtmux libtmux-eio eio_main))
 
 (executables
- (names native_graph native_query native_build native_hook_recovery)
- (modules native_graph native_query native_build native_hook_recovery)
+ (names native_graph native_query native_build native_hook_recovery
+  native_program)
+ (modules native_graph native_query native_build native_hook_recovery
+  native_program)
  (libraries libtmux libtmux-unix))
 
 (executable

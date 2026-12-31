@@ -11,6 +11,7 @@ from support.tmux_fixture import TmuxFixture, test_tmux_binaries
 build = Path(__file__).resolve().parents[1] / "_build/default/test"
 peer = build / "program_peer.exe"
 standin = build / "tmux_standin.exe"
+example = build.parent / "examples/native_program.exe"
 # The first release that runs a program, and the newest one before it.
 SINCE = (3, 6, "")
 BELOW_SINCE = "3.5a"
@@ -102,6 +103,25 @@ def abandoned(fixture: TmuxFixture) -> float:
     return time.monotonic() + 8 * ABANDONED_TIMEOUT + 2
 
 
+def documented(fixture: TmuxFixture, release: str, supported: bool) -> None:
+    """Run the README's program on a private daemon of its own."""
+    result = subprocess.run(
+        [str(example), fixture.binary],
+        env=fixture.environment,
+        capture_output=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 0, (fixture.binary, result.stderr)
+    expected = (
+        "screen: got: a b; $HOME\nexit status: 3\n"
+        if supported
+        else f"tmux {release} cannot run a program: needs 3.6\n"
+    )
+    assert result.stdout.decode() == expected, result.stdout
+    print(f"PASS {release}: the documented program, {expected.splitlines()[-1]}")
+
+
 def raced(fixture: TmuxFixture) -> list[str]:
     """Stop a program from a second caller while the first waits for it."""
     result = subprocess.run(
@@ -176,6 +196,7 @@ for binary in test_tmux_binaries():
         assert numbered, release
         supported = (int(numbered[1]), int(numbered[2]), numbered[3]) >= SINCE
         gone_by = abandoned(hooked) if supported else None
+        documented(hooked, release, supported)
         for backend in ["unix", "eio"]:
             with TmuxFixture(binary) as fixture:
                 assert listed(fixture) == UNTOUCHED
