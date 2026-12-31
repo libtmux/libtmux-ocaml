@@ -677,8 +677,9 @@ module Program : sig
       that closes the client cannot, such as the
       {!Libtmux.Error.Outcome_unknown} a failing hook of the daemon gives. A
       window tmux created without the client learning of it then closes by
-      itself within eight exchange timeouts, unless [remain-on-exit] keeps new
-      windows there; capture again to find a window left at a later step. *)
+      itself after eight exchange timeouts, rounded up to a second, where the
+      daemon finds [sleep] and [remain-on-exit] does not keep new windows;
+      capture again to find a window left at a later step. *)
 
   val pane : t -> Libtmux.Pane.target
   (** The program's pane, without I/O. It stays valid until {!stop}. *)

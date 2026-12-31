@@ -183,7 +183,7 @@ let prepare : type a. C.t -> a Command.t -> (string * string list) option =
       in
       Some ("wait-for", args)
   | Program_state target ->
-      (* An older tmux leaves these fields empty for a program that ended. *)
+      (* An older tmux can leave these fields empty for a program that ended. *)
       if
         not
           (Capabilities.supported Capabilities.program_owned

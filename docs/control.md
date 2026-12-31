@@ -102,8 +102,9 @@ create nothing.
 
 A start that fails after tmux created the window removes the window. A failure
 that closes the client cannot, such as the unknown outcome a failing
-`after-new-window` hook gives. That window closes by itself within eight
-exchange timeouts, unless `remain-on-exit` keeps new windows on that daemon.
+`after-new-window` hook gives. That window closes by itself after eight
+exchange timeouts, rounded up to a second, where the daemon finds `sleep` and
+`remain-on-exit` does not keep new windows.
 
 - `Program.wait` follows the program's process and returns `Exited status` or
   `Signaled signal`. A timeout leaves the program running. tmux reports a

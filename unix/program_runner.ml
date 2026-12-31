@@ -22,9 +22,9 @@ let pane t = t.created.pane
 let window t = t.created.window
 
 (* Holds the new pane open until the pane keeps its exit, and ends by itself
-   after [seconds]: a window this client created without learning of it, or
-   could no longer remove, then closes. Where sleep(1) is missing it reads a
-   terminal nothing types into. *)
+   after [seconds]: tmux then closes a window this client created without
+   learning of it, unless [remain-on-exit] keeps it. Where sleep(1) is missing
+   it reads a terminal nothing types into. *)
 let placeholder ~seconds =
   Spawn.make
     (Exec
