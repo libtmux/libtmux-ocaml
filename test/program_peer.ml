@@ -205,6 +205,9 @@ let exercise backend ~binary ~socket ~script ~root =
       ( "too many variables",
         List.init 257 (fun index -> ("V" ^ Int.to_string index, "")),
         [] );
+      (* This command alone is under 1 MiB. The marker that ends its replies
+         takes the request over it. *)
+      ("a request over the limit", [], [ String.make 1_048_440 'x' ]);
     ];
   let created = numbered () - before - 1 in
   print_endline ("refused starts: windows created: " ^ Int.to_string created);

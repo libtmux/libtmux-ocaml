@@ -203,24 +203,27 @@ let prepare : type a. C.t -> a Command.t -> (string * string list) option =
     creation ->
       Some (Command_encoding.create connection creation)
 
-(* The bytes a command takes on the wire, or the reason tmux's command line
-   cannot carry it. *)
+let queue_limit = 1_048_576
+
+(* The bytes a command takes in the queue, or the reason it could not be
+   admitted to an empty one. *)
 let encoded name args =
   ignore
     (List.fold_left
        (fun size arg ->
-         if String.length arg > 1_048_576 - size then
+         if String.length arg > queue_limit - size then
            fail
-             (Error.Capacity { resource = "command bytes"; limit = 1_048_576 });
+             (Error.Capacity { resource = "command bytes"; limit = queue_limit });
          size + String.length arg)
        0 args);
-  match C.P.Command.render name args with
+  (* The rest of a request: the command that marks the end of its replies. *)
+  match C.P.Command.render ~max_bytes:(queue_limit - 160) name args with
   | Ok text -> String.length text + 160
   | Error (C.P.Malformed message) -> fail (Error.Invalid_input message)
   | Error (C.P.Limit _) ->
       fail
         (Error.Capacity
-           { resource = "encoded command bytes"; limit = 1_048_576 })
+           { resource = "encoded command bytes"; limit = queue_limit })
 
 let admit client command =
   C.owner client.connection;
@@ -231,9 +234,9 @@ let admit client command =
   in
   if client.admitted >= 64 then
     fail (Error.Capacity { resource = "admitted commands"; limit = 64 });
-  if bytes > 1_048_576 - client.bytes then
+  if bytes > queue_limit - client.bytes then
     fail
-      (Error.Capacity { resource = "queued command bytes"; limit = 1_048_576 });
+      (Error.Capacity { resource = "queued command bytes"; limit = queue_limit });
   C.Budget.reserve client.connection.budget bytes;
   client.sequence <- client.sequence + 1;
   let op =

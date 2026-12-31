@@ -40,6 +40,7 @@ EXPECTED = [
     "NUL in an argument: invalid input",
     "too many arguments: program arguments limited to 4096",
     "too many variables: spawn environment limited to 256",
+    "a request over the limit: encoded command bytes limited to 1048576",
     "refused starts: windows created: 0",
     "cleanup: every program pane is gone, the session remains",
 ]
