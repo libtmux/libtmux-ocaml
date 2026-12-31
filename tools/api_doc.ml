@@ -34,6 +34,10 @@ and block : Odoc_parser.Ast.nestable_block_element -> string = function
         | Some meta -> meta.language.value
       in
       "```" ^ language ^ "\n" ^ String.trim code.content.value ^ "\n```"
+  | `Block_quote content ->
+      blocks content |> String.split_on_char '\n'
+      |> List.map (fun line -> if line = "" then ">" else "> " ^ line)
+      |> String.concat "\n"
   | `Verbatim text -> "```text\n" ^ String.trim text ^ "\n```"
   | `Modules names ->
       names
