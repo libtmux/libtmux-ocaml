@@ -31,6 +31,7 @@ records the exercised fixtures, not every possible cleanup path.
 | Data/Gap/End, stream limits and recovery | PASS | PASS |
 | Installed stream-gap walkthrough | FAIL | FAIL |
 | Rendered waits and future-byte matching | PASS | PASS |
+| Owned programs: literal arguments, exit, signal, stop and removal | PASS | PASS |
 | Blocking/Eio workspace preconditions and compensation | PASS | PASS |
 | Public workspace bootstrap on fresh/existing daemons | PASS | PASS |
 | Installed workspace CLI, receipts, interruption and output faults | PASS | PASS |
@@ -104,6 +105,22 @@ writes and deadlines work above descriptor 1100. Terminal attachment and
 cancellation also have high-descriptor evidence on the previously tested
 3.3/3.3a/3.4/3.8 fixtures. See the
 [architecture's cleanup boundary](dev/adr/0001-native-ocaml-suite.md#share-protocol-semantics-while-preserving-each-runtimes-cancellation).
+
+`Program` reads a program's exit from a pane tmux keeps with `remain-on-exit`,
+which every supported release reports. Its final screen has one limit that
+depends on the release. tmux 3.3a through 3.6b close a pane's terminal as soon
+as they collect its program
+([`server_child_exited`](https://github.com/tmux/tmux/blob/3.3a/server.c#L481-L502),
+[`window_pane_destroy_ready`](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384)),
+so output the program wrote immediately before it exited can be missing from
+the screen. It is a race: a program that printed one word and exited lost it
+in 8 of 150 runs on 3.3a and 5 of 100 on 3.6. tmux 3.7 and later
+[read the pending bytes first](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384),
+and 100 runs on 3.7 and 150 on 3.8 lost none. The exit status and signal are
+unaffected. The native suite's program therefore exits only after tmux shows
+its output. `Program.stop` signals the one process tmux started, so a program
+that leaves children behind is finished when that first process is; removing
+the pane then hangs up whatever still holds its terminal.
 
 The near-limit [mixed workload](benchmarking.md#mixed-commands-stream-pressure-and-membership-changes)
 reproduces a tmux 3.4 daemon crash in the control-client detach notification

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add `Program`: `start` runs an executable with literal arguments in a new
+  detached window, `wait` returns its exit status or signal, `screen` reads
+  its visible rows, `stop` ends it with TERM then KILL and removes its pane,
+  and `with_` does all of that around a function. `Program.wait` and `Program.screen` take a cancellation token.
+  (#24)
 - Pause observed panes before releasing a stream lane so tmux 3.2 through 3.8
   do not abort when a subscription closes while its pane is still printing.
 - Preserve rendered-wait errors and cancellation when subscription cleanup

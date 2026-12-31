@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add `Program` to the blocking and Eio clients: start a program from an
+  executable and literal arguments in a pane of its own, wait for its exit
+  status or signal, read its final screen, stop it and remove the pane. Add
+  `Libtmux.Program` for the exit types and `Operations.program_state` to read
+  them from any pane tmux retained. (#24)
+- Add the root `capabilities.json` manifest with the `program-argv` and
+  `program-owned` entries. `dune runtest` generates it from the registry the
+  program calls check and fails when the file differs; `dune promote` accepts
+  the new text. Other capability claims are not recorded yet.
 - CI checks the Python support scripts and test drivers against Python 3.11
   and fails on type warnings. (#47)
 - The Python support scripts and test drivers are checked with ruff 0.17.8.

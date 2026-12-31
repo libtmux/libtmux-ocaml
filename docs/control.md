@@ -90,6 +90,28 @@ error, original exception and backtrace without I/O.
 
 The [recovery example](recovery.md) keeps its report outside connection lifetime.
 
+## Run a program to its exit
+
+`Program.start` in either backend runs an executable with literal arguments in
+a new detached window of a session you choose. tmux executes the program
+itself: no shell reads its name or an argument. The pane is told to keep its
+exit before the program starts, so a program that exits at once is still
+observed.
+
+- `Program.wait` follows the program's process and returns `Exited status` or
+  `Signaled signal`. A timeout leaves the program running.
+- `Program.screen` reads the visible rows of the program's pane; after `wait`
+  that is the final screen. Standard output and standard error are merged and
+  rendered there, and rows that scrolled away are not included.
+- `Program.stop` sends TERM, then KILL after a grace period, returns how the
+  program ended and removes its pane. The session and its other windows stay.
+- `Program.with_` starts a program, runs a function on it and stops it on
+  every exit of that function.
+
+Drive an interactive program with `Client.send_text` and
+`Client.wait_for_text` on `Program.pane`. [Compatibility](compatibility.md)
+records what the final screen can miss before tmux 3.7.
+
 ## Recover deliberately
 
 A replacement daemon retires the connection generation. Reconnect explicitly,
