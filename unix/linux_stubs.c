@@ -9,6 +9,7 @@
 #include <limits.h>
 #include <math.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdint.h>
 #include <sys/inotify.h>
 #include <sys/random.h>
@@ -66,6 +67,15 @@ CAMLprim value libtmux_pidfd_alive(value fd) {
   if (count < 0) caml_uerror("poll(pidfd)", Nothing);
   if (item.revents & POLLNVAL) caml_unix_error(EBADF, "poll(pidfd)", Nothing);
   return Val_bool(count == 0);
+}
+
+/* TERM, or KILL when asked: the two signals an owner sends a process it holds
+   by pidfd. A pidfd names one process, so a reused PID is never signalled. */
+CAMLprim value libtmux_pidfd_send_signal(value fd, value kill) {
+  int number = Bool_val(kill) ? SIGKILL : SIGTERM;
+  if (syscall(SYS_pidfd_send_signal, Int_val(fd), number, NULL, 0) < 0)
+    caml_uerror("pidfd_send_signal", Nothing);
+  return Val_unit;
 }
 
 CAMLprim value libtmux_inotify_watch(value path) {

@@ -8,7 +8,10 @@
      runs with the same arguments. [LIBTMUX_STANDIN_CONFIG] adds [-f FILE]
      before them. [LIBTMUX_STANDIN_AUDIT] names a file that first receives the
      arguments as one space-separated line. [LIBTMUX_STANDIN_LAUNCHES] names a
-     file that first receives this process's ID, which the real tmux keeps. *)
+     file that first receives this process's ID, which the real tmux keeps.
+     [LIBTMUX_STANDIN_VERSION] makes a control client report that release: the
+     stand-in stays between the caller and the real tmux and rewrites the
+     version in each [PID|VERSION=] identity reply. *)
 
 let append path line =
   let channel =
@@ -19,6 +22,32 @@ let append path line =
 
 let record variable line =
   Option.iter (fun path -> append path line) (Sys.getenv_opt variable)
+
+let identity_as version line =
+  match String.split_on_char '|' line with
+  | [ pid; reported ]
+    when pid <> ""
+         && String.for_all (fun c -> c >= '0' && c <= '9') pid
+         && String.ends_with ~suffix:"=" reported ->
+      pid ^ "|" ^ version ^ "="
+  | _ -> line
+
+let report_version version real arguments =
+  let reader, writer = Unix.pipe ~cloexec:true () in
+  let child =
+    Unix.create_process real (Array.of_list arguments) Unix.stdin writer
+      Unix.stderr
+  in
+  Unix.close writer;
+  let replies = Unix.in_channel_of_descr reader in
+  (try
+     while true do
+       print_endline (identity_as version (input_line replies))
+     done
+   with End_of_file -> ());
+  match Unix.waitpid [] child with
+  | _, Unix.WEXITED status -> exit status
+  | _, (Unix.WSIGNALED _ | Unix.WSTOPPED _) -> exit 1
 
 let () =
   let arguments = List.tl (Array.to_list Sys.argv) in
@@ -35,7 +64,11 @@ let () =
         | Some file -> [ "-f"; file ]
         | None -> []
       in
-      Unix.execv real (Array.of_list ((real :: config) @ arguments))
+      let arguments = (real :: config) @ arguments in
+      Option.iter
+        (fun version -> report_version version real arguments)
+        (Sys.getenv_opt "LIBTMUX_STANDIN_VERSION");
+      Unix.execv real (Array.of_list arguments)
   | None, None ->
       prerr_endline "tmux_standin: set LIBTMUX_STANDIN_REPLY or _TMUX";
       exit 2

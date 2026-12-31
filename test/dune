@@ -130,6 +130,11 @@
  (libraries libtmux libtmux-unix libtmux-eio eio_main unix))
 
 (executable
+ (name program_peer)
+ (modules program_peer)
+ (libraries libtmux libtmux-unix libtmux-eio eio_main unix))
+
+(executable
  (name environment_peer)
  (modules environment_peer)
  (libraries libtmux libtmux-unix libtmux-eio eio_main unix))

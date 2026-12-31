@@ -395,6 +395,59 @@ module Client = struct
           ~poll:Subscription.poll ~close:Subscription.close ~timeout pane ~text)
 end
 
+module Program = struct
+  module Runner = Libtmux_unix__Program_runner
+
+  type t = { client : Client.t; owned : Runner.t }
+
+  let backend (client : Client.t) =
+    let connection = client.engine.connection in
+    let pause ~read ~seconds =
+      Eio.Fiber.first
+        (fun () -> client.sleep seconds)
+        (fun () ->
+          Eio.Fiber.any
+            (List.map
+               (fun fd () -> Eio_unix.await_readable fd)
+               (connection.pidfd :: read)))
+    in
+    Runner.
+      {
+        run = (fun command -> Client.run client command);
+        pause;
+        shield = Eio.Cancel.protect;
+        version = connection.version;
+        timeout = connection.timeout;
+      }
+
+  let start ?cwd ?environment client ~session ~program args =
+    protect (fun () ->
+        {
+          client;
+          owned =
+            Runner.start (backend client) ?cwd ?environment ~session ~program
+              args;
+        })
+
+  let pane t = Runner.pane t.owned
+  let window t = Runner.window t.owned
+
+  let wait ?(timeout = 1.) t =
+    protect (fun () -> Runner.wait (backend t.client) ~timeout t.owned)
+
+  let screen ?scratch_dir t =
+    protect (fun () -> Runner.screen (backend t.client) ?scratch_dir t.owned)
+
+  let stop ?(grace = Io.shutdown_grace) t =
+    protect (fun () -> Runner.stop (backend t.client) ~grace t.owned)
+
+  let with_ ?cwd ?environment ?(grace = Io.shutdown_grace) client ~session
+      ~program args f =
+    protect (fun () ->
+        Runner.with_ (backend client) ?cwd ?environment ~grace ~session ~program
+          args (fun owned -> f { client; owned }))
+end
+
 module Workspace = struct
   module X = Libtmux_workspace.Execution
   module P = Libtmux_workspace.Plan

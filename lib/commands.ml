@@ -203,6 +203,7 @@ module Command = struct
     | Read_option : Options.scope * string * bool -> Options.value option view
     | Capture_hooks : Options.scope -> Options.t view
     | Read_hook : Options.scope * string * bool -> Options.value option view
+    | Program_state : Pane.target -> Program.state view
     | Mutate : mutation -> unit view
     | Create_session : {
         name : string;
@@ -364,4 +365,5 @@ module Operations = struct
     Command.Mutate (Respawn_pane { pane; spawn; kill_running })
 
   let clear_history pane = Command.Mutate (Clear_history pane)
+  let program_state pane = Command.Program_state pane
 end

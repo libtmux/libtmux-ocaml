@@ -946,6 +946,33 @@ module Created : sig
       create the reported session or window. *)
 end
 
+(** Whether the program in a pane still runs, or how it ended. tmux reports an
+    exit only for a pane its [remain-on-exit] option kept; the backends'
+    [Program] modules set that up before they start a program. Reading these
+    values performs no I/O. *)
+module Program : sig
+  type signal =
+    | Number of int
+    | Name of string
+        (** The signal that ended a program, as tmux spells it: a number on
+            Linux and a name without the [SIG] prefix where the platform has a
+            signal-name table. *)
+
+  type exit =
+    | Exited of int
+    | Signaled of signal
+        (** [Exited status] is the program's own exit, whose status can be
+            nonzero. *)
+
+  type state =
+    | Running of { pid : int option }
+    | Ended of exit
+        (** What tmux reports for a pane's program. [Ended] means tmux collected
+            the program and closed its terminal, so the pane's screen no longer
+            changes. [pid] is the process tmux started and has not collected
+            yet. *)
+end
+
 module Environment : sig
   type scope = Global | Session of Session.target
   type value = Value of string | Removed
@@ -1151,6 +1178,7 @@ module Command : sig
     | Read_option : Options.scope * string * bool -> Options.value option view
     | Capture_hooks : Options.scope -> Options.t view
     | Read_hook : Options.scope * string * bool -> Options.value option view
+    | Program_state : Pane.target -> Program.state view
     | Mutate : mutation -> unit view
     | Create_session : {
         name : string;
@@ -1302,6 +1330,13 @@ end
     {!Operations.swap_panes}, {!Operations.rotate_panes},
     {!Operations.zoom_pane}, {!Operations.respawn_pane},
     {!Operations.clear_history} and {!Operations.kill_pane}
+
+    {b Reading a program's exit.} {!Operations.program_state} reports whether
+    the program in a pane still runs or how it ended. tmux keeps that result
+    only for a pane its [remain-on-exit] option retained; the backends'
+    [Program] modules start a program that way and own it to the end.
+
+    {!Operations.program_state}
 
     {b Options, hooks and environment.} Every option and hook function takes an
     {!Options.type-scope}, so one function serves the server, the global session
@@ -1612,4 +1647,10 @@ module Operations : sig
   val clear_history : Pane.target -> unit Command.t
   (** Clear stored scrollback for this pane. The visible screen and running
       process remain; later captures cannot recover discarded history. *)
+
+  val program_state : Pane.target -> Program.state Command.t
+  (** Read whether the pane's program still runs or how it ended. tmux removes a
+      pane whose program ends unless its [remain-on-exit] option keeps it, so an
+      exit is reported only for a retained pane; a removed pane fails with
+      {!Error.No_such_entity}. *)
 end

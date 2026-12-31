@@ -130,6 +130,71 @@ module Client = struct
           ~poll:Subscription.poll ~close:Subscription.close ~timeout pane ~text)
 end
 
+module Program = struct
+  type t = { client : Client.t; owned : Program_runner.t }
+
+  let backend ?cancel (client : Client.t) =
+    let connection = client.engine.connection in
+    let cancelled () =
+      if Option.exists Cancellation.is_cancelled cancel then
+        raise Cancellation.Cancelled
+    in
+    let pause ~read ~seconds =
+      let poll cancel_fd =
+        cancelled ();
+        (try
+           ignore
+             (Linux.poll
+                ~read:((connection.pidfd :: Option.to_list cancel_fd) @ read)
+                ~write:[] ~timeout:seconds
+               : bool)
+         with Unix.Unix_error (Unix.EINTR, _, _) -> ());
+        cancelled ()
+      in
+      match cancel with
+      | None -> poll None
+      | Some token -> Cancellation.borrow token (fun fd -> poll (Some fd))
+    in
+    Program_runner.
+      {
+        run = (fun command -> Client.run ?cancel client command);
+        pause;
+        shield = (fun f -> f ());
+        version = connection.version;
+        timeout = connection.timeout;
+      }
+
+  let start ?cwd ?environment client ~session ~program args =
+    Runtime_io.protect (fun () ->
+        {
+          client;
+          owned =
+            Program_runner.start (backend client) ?cwd ?environment ~session
+              ~program args;
+        })
+
+  let pane t = Program_runner.pane t.owned
+  let window t = Program_runner.window t.owned
+
+  let wait ?cancel ?(timeout = 1.) t =
+    Runtime_io.protect (fun () ->
+        Program_runner.wait (backend ?cancel t.client) ~timeout t.owned)
+
+  let screen ?cancel ?scratch_dir t =
+    Runtime_io.protect (fun () ->
+        Program_runner.screen (backend ?cancel t.client) ?scratch_dir t.owned)
+
+  let stop ?(grace = Runtime_io.shutdown_grace) t =
+    Runtime_io.protect (fun () ->
+        Program_runner.stop (backend t.client) ~grace t.owned)
+
+  let with_ ?cwd ?environment ?(grace = Runtime_io.shutdown_grace) client
+      ~session ~program args f =
+    Runtime_io.protect (fun () ->
+        Program_runner.with_ (backend client) ?cwd ?environment ~grace ~session
+          ~program args (fun owned -> f { client; owned }))
+end
+
 module Workspace = struct
   module X = Libtmux_workspace.Execution
   module P = Libtmux_workspace.Plan

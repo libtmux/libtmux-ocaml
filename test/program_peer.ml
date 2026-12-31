@@ -1,0 +1,305 @@
+open Libtmux
+
+type 'p backend = {
+  run : 'a. 'a Command.t -> ('a, Error.t) result;
+  start :
+    ?cwd:string ->
+    ?environment:(string * string) list ->
+    session:Session.target ->
+    program:string ->
+    string list ->
+    ('p, Error.t) result;
+  pane : 'p -> Pane.target;
+  wait : ?timeout:float -> 'p -> (Program.exit, Error.t) result;
+  screen : 'p -> (Captured_text.t, Error.t) result;
+  stop : ?grace:float -> 'p -> (Program.exit, Error.t) result;
+  with_ :
+    'a.
+    session:Session.target ->
+    program:string ->
+    string list ->
+    ('p -> 'a) ->
+    ('a, Error.t) result;
+  (* Cancel a wait on a running program, then a scope that owns one. *)
+  cancelled : 'p -> session:Session.target -> Pane.target;
+}
+
+let get = function
+  | Ok value -> value
+  | Error error -> failwith (Format.asprintf "%a" Error.pp error)
+
+let report label exit =
+  print_endline
+    (label ^ ": "
+    ^
+    match exit with
+    | Program.Exited status -> "exited " ^ Int.to_string status
+    | Signaled (Number number) -> "signal " ^ Int.to_string number
+    | Signaled (Name name) -> "signal " ^ name)
+
+let contains text part =
+  let length = String.length part in
+  let rec at index =
+    index + length <= String.length text
+    && (String.sub text index length = part || at (index + 1))
+  in
+  at 0
+
+let exercise backend ~binary ~socket ~script ~root =
+  let run command = get (backend.run command) in
+  let capture () = run (Operations.capture ()) in
+  let initial = capture () in
+  let session = Session.target (Iarray.get (Snapshot.sessions initial) 0) in
+  let gone target =
+    Snapshot.find_pane (capture ()) (Pane.Target.id target) = None
+  in
+  let start ?cwd ?environment program args =
+    get (backend.start ?cwd ?environment ~session ~program args)
+  in
+  let receipt name = [ ("LIBTMUX_TEST_RECEIPT", Filename.concat root name) ] in
+
+  let program = start "/bin/sh" [ "-c"; "exit 7" ] in
+  report "exits at once" (get (backend.wait program));
+  assert (not (gone (backend.pane program)));
+  report "stopped after exit" (get (backend.stop program));
+  assert (gone (backend.pane program));
+  assert (backend.screen program = Error Error.Closed);
+
+  let program = start "/bin/sh" [ "-c"; "kill -TERM $$" ] in
+  report "signals itself" (get (backend.wait program));
+  ignore (get (backend.stop program));
+
+  let program =
+    start ~cwd:root ~environment:(receipt "argv.json") script
+      [ "a b"; "$HOME"; ""; "semi;"; ";"; "#{pid}"; "-x" ]
+  in
+  report "literal arguments" (get (backend.wait ~timeout:5. program));
+  let screen = (get (backend.screen program)).bytes in
+  print_endline
+    ("final screen: "
+    ^ String.concat " | "
+        (List.filter (( <> ) "") (String.split_on_char '\n' screen)));
+  assert (contains screen "stdout λ" && contains screen "stderr");
+  ignore (get (backend.stop program));
+
+  let program = start ~environment:(receipt "single.json") script [] in
+  report "program alone" (get (backend.wait ~timeout:5. program));
+  ignore (get (backend.stop program));
+
+  let program = start "/bin/cat" [] in
+  assert (backend.wait ~timeout:0.05 program = Error Error.Deadline_exceeded);
+  report "stopped while running" (get (backend.stop program));
+  assert (gone (backend.pane program));
+  report "stopped again" (get (backend.stop program));
+  report "waited after stop" (get (backend.wait program));
+
+  let program =
+    start "/bin/sh"
+      [
+        "-c";
+        "trap '' TERM; \"$1\" -S \"$2\" wait-for -S deaf; exec cat";
+        "sh";
+        binary;
+        socket;
+      ]
+  in
+  run (Operations.wait_for "deaf");
+  report "stopped ignoring TERM" (get (backend.stop ~grace:0.05 program));
+  assert (gone (backend.pane program));
+
+  let program = start "/bin/cat" [] in
+  let lost =
+    Error
+      (Error.No_such_entity
+         {
+           kind = "pane";
+           id = Pane.Id.to_string (Pane.Target.id (backend.pane program));
+         })
+  in
+  run (Operations.kill_pane (backend.pane program));
+  assert (backend.wait program = lost);
+  assert (backend.stop program = lost);
+  print_endline "removed by another caller: no exit, nothing left to remove";
+
+  let owned = ref None in
+  assert (
+    get
+      (backend.with_ ~session ~program:"/bin/cat" [] (fun program ->
+           owned := Some (backend.pane program);
+           assert (not (gone (backend.pane program)));
+           42))
+    = 42);
+  assert (gone (Option.get !owned));
+  (match
+     backend.with_ ~session ~program:"/bin/cat" [] (fun program ->
+         owned := Some (backend.pane program);
+         raise Exit)
+   with
+  | exception Exit -> ()
+  | Ok () | Error _ -> failwith "scope swallowed its exception");
+  assert (gone (Option.get !owned));
+  print_endline "scope: pane removed on return and on exception";
+
+  let program = start "/bin/cat" [] in
+  let scoped = backend.cancelled program ~session in
+  report "stopped after cancelled wait" (get (backend.stop program));
+  assert (gone scoped);
+  print_endline "cancellation: program kept, scope removed";
+
+  List.iter
+    (fun (cwd, program) ->
+      assert (
+        match backend.start ?cwd ~session ~program [] with
+        | Error (Error.Invalid_input _) -> true
+        | Ok _ | Error _ -> false))
+    [ (None, ""); (None, "-x"); (Some "relative", "/bin/cat") ];
+  let final = capture () in
+  assert (Iarray.length (Snapshot.panes final) = 1);
+  assert (Iarray.length (Snapshot.windows final) = 1);
+  print_endline "cleanup: every program pane is gone, the session remains"
+
+(* A daemon below the floor: the connection refuses it, so no program call is
+   reached. Were it admitted, the start must refuse it too. *)
+let refused connect ~start ~close =
+  match connect () with
+  | Error (Error.Unsupported_version version) ->
+      print_endline ("refused at connection: tmux " ^ version)
+  | Error error -> failwith (Format.asprintf "%a" Error.pp error)
+  | Ok client ->
+      Fun.protect
+        ~finally:(fun () -> get (close client))
+        (fun () ->
+          match start client with
+          | Error (Error.Unsupported_version version) ->
+              print_endline ("refused at start: tmux " ^ version)
+          | Error error -> failwith (Format.asprintf "%a" Error.pp error)
+          | Ok () -> print_endline "started a program")
+
+let () =
+  let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
+  let endpoint = Endpoint.socket_path socket in
+  let script = Sys.argv.(4) and root = Sys.argv.(5) in
+  let first_session capture =
+    Session.target (Iarray.get (Snapshot.sessions (get (capture ()))) 0)
+  in
+  if script = "refused" then
+    if Sys.argv.(3) = "unix" then
+      let module U = Libtmux_unix in
+      refused
+        (fun () -> U.Client.connect ~binary endpoint)
+        ~close:U.Client.close
+        ~start:(fun client ->
+          Result.map ignore
+            (U.Program.start client
+               ~session:(first_session (fun () -> U.Client.capture client))
+               ~program:"/bin/cat" []))
+    else
+      let module E = Libtmux_eio in
+      Eio_main.run (fun env ->
+          Eio.Switch.run (fun sw ->
+              refused
+                (fun () ->
+                  E.Client.connect ~sw ~binary
+                    ~process_mgr:(Eio.Stdenv.process_mgr env)
+                    ~mono_clock:(Eio.Stdenv.mono_clock env)
+                    endpoint)
+                ~close:E.Client.close
+                ~start:(fun client ->
+                  Result.map ignore
+                    (E.Program.start client
+                       ~session:
+                         (first_session (fun () -> E.Client.capture client))
+                       ~program:"/bin/cat" []))))
+  else if Sys.argv.(3) = "unix" then
+    let module U = Libtmux_unix in
+    let client = get (U.Client.connect ~binary endpoint) in
+    Fun.protect
+      ~finally:(fun () -> get (U.Client.close client))
+      (fun () ->
+        exercise
+          {
+            run = (fun command -> U.Client.run client command);
+            start =
+              (fun ?cwd ?environment ~session ~program args ->
+                U.Program.start ?cwd ?environment client ~session ~program args);
+            pane = U.Program.pane;
+            wait = (fun ?timeout program -> U.Program.wait ?timeout program);
+            screen = (fun program -> U.Program.screen ~scratch_dir:root program);
+            stop = U.Program.stop;
+            with_ =
+              (fun ~session ~program args f ->
+                U.Program.with_ client ~session ~program args f);
+            cancelled =
+              (fun program ~session ->
+                U.Cancellation.with_ (fun cancel ->
+                    U.Cancellation.cancel cancel;
+                    (match U.Program.wait ~cancel ~timeout:5. program with
+                    | exception U.Cancellation.Cancelled -> ()
+                    | Ok _ | Error _ -> failwith "wait ignored cancellation");
+                    let owned = ref None in
+                    match
+                      U.Program.with_ client ~session ~program:"/bin/cat" []
+                        (fun scoped ->
+                          owned := Some (U.Program.pane scoped);
+                          ignore (U.Program.wait ~cancel ~timeout:5. scoped))
+                    with
+                    | exception U.Cancellation.Cancelled -> Option.get !owned
+                    | Ok () | Error _ -> failwith "scope ignored cancellation"));
+          }
+          ~binary ~socket ~script ~root)
+  else
+    let module E = Libtmux_eio in
+    Eio_main.run (fun env ->
+        Eio.Switch.run (fun sw ->
+            let client =
+              get
+                (E.Client.connect ~sw ~binary
+                   ~process_mgr:(Eio.Stdenv.process_mgr env)
+                   ~mono_clock:(Eio.Stdenv.mono_clock env)
+                   endpoint)
+            in
+            Fun.protect
+              ~finally:(fun () -> get (E.Client.close client))
+              (fun () ->
+                exercise
+                  {
+                    run = (fun command -> E.Client.run client command);
+                    start =
+                      (fun ?cwd ?environment ~session ~program args ->
+                        E.Program.start ?cwd ?environment client ~session
+                          ~program args);
+                    pane = E.Program.pane;
+                    wait =
+                      (fun ?timeout program -> E.Program.wait ?timeout program);
+                    screen =
+                      (fun program ->
+                        E.Program.screen ~scratch_dir:root program);
+                    stop = E.Program.stop;
+                    with_ =
+                      (fun ~session ~program args f ->
+                        E.Program.with_ client ~session ~program args f);
+                    cancelled =
+                      (fun program ~session ->
+                        let waiting, started = Eio.Promise.create () in
+                        Eio.Fiber.first
+                          (fun () ->
+                            Eio.Promise.resolve started ();
+                            match E.Program.wait ~timeout:5. program with
+                            | Ok _ | Error _ ->
+                                failwith "wait ignored cancellation")
+                          (fun () -> Eio.Promise.await waiting);
+                        let owned, entered = Eio.Promise.create () in
+                        Eio.Fiber.first
+                          (fun () ->
+                            match
+                              E.Program.with_ client ~session
+                                ~program:"/bin/cat" [] (fun scoped ->
+                                  Eio.Promise.resolve entered
+                                    (E.Program.pane scoped);
+                                  ignore (E.Program.wait ~timeout:5. scoped))
+                            with
+                            | Ok () | Error _ ->
+                                failwith "scope ignored cancellation")
+                          (fun () -> Eio.Promise.await owned));
+                  }
+                  ~binary ~socket ~script ~root)))

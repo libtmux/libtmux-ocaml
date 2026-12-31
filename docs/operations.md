@@ -57,3 +57,4 @@ cancellation. Blocking conveniences accept an optional cancellation token.
 | `zoom_pane` | `unit` |
 | `respawn_pane` | `unit` |
 | `clear_history` | `unit` |
+| `program_state` | `Program.state` |

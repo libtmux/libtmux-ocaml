@@ -129,6 +129,7 @@ module Spawn = Commands.Spawn
 module Geometry = Commands.Geometry
 module Layout = Commands.Layout
 module Created = Commands.Created
+module Program = Program
 module Environment = Commands.Environment
 module Options = Options
 module Hook = Commands.Hook

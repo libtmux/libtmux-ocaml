@@ -157,7 +157,14 @@ let supported_releases () =
         true
         (match Libtmux.Formats.describe ~version "pane_id" with
         | Ok (Some _) -> true
-        | _ -> false))
+        | _ -> false);
+      List.iter
+        (fun (capability : Libtmux__Capabilities.t) ->
+          Alcotest.(check bool)
+            (capability.id ^ " on " ^ version)
+            true
+            (Libtmux__Capabilities.supported capability ~version))
+        Libtmux__Capabilities.all)
     [
       "3.3a";
       "3.4";
@@ -177,8 +184,16 @@ let supported_releases () =
       Alcotest.(check bool)
         ("outside supported range " ^ version)
         false
-        (P.Version.supported (get (P.Version.parse version))))
-    [ "3.2a"; "3.3"; "3.8a"; "3.9"; "4.0" ]
+        (P.Version.supported (get (P.Version.parse version)));
+      List.iter
+        (fun (capability : Libtmux__Capabilities.t) ->
+          Alcotest.(check bool)
+            (capability.id ^ " refused on " ^ version)
+            false
+            (Libtmux__Capabilities.supported capability ~version))
+        Libtmux__Capabilities.all)
+    [ "3.2a"; "3.3"; "3.8a"; "3.9"; "4.0" ];
+  Alcotest.(check string) "manifest floor" "3.3a" Libtmux__Capabilities.floor
 
 let () =
   Alcotest.run "protocol codecs"

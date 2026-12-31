@@ -181,6 +181,16 @@ let prepare : type a. C.t -> a Command.t -> (string * string list) option =
         | _ -> [ channel ]
       in
       Some ("wait-for", args)
+  | Program_state target ->
+      Some
+        ( "display-message",
+          [
+            "-p";
+            "-t";
+            pane target;
+            "-F";
+            protocol (C.P.Metadata.format Command_encoding.program_fields);
+          ] )
   | Mutate command -> Some (Command_encoding.mutation connection command)
   | (Create_session _ | Create_window _ | Split_pane _ | Break_pane _) as
     creation ->
@@ -318,6 +328,16 @@ let execute : type a. a operation -> a =
           in
           if body <> "" then
             fail (Error.Outcome_unknown "unexpected wait output"))
+  | Program_state target ->
+      let name, arguments = Option.get op.wire in
+      let body = C.request c ~acknowledged name arguments in
+      Command_encoding.program_state
+        ~pane:(Pane.Id.to_string (Pane.Target.id target))
+        (C.singleton
+           (protocol
+              (C.P.Metadata.decode ~dialect:c.dialect
+                 ~fields:(List.length Command_encoding.program_fields)
+                 body)))
   | Rename_window _ -> action ()
   | Rename_session _ -> action ()
   | Send_text _ -> action ()

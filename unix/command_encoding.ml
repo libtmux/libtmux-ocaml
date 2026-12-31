@@ -422,3 +422,40 @@ let created c body =
         fail
           (Error.Outcome_unknown
              (Format.asprintf "creation response: %a" Error.pp cause)))
+
+let program_fields =
+  [ "pane_id"; "pane_dead"; "pane_dead_status"; "pane_dead_signal"; "pane_pid" ]
+
+(* [display-message] still answers when it cannot find its target, with empty
+   fields or with the client's own pane, so the reply names the pane it
+   describes. tmux fills the status or the signal when it collects the program,
+   and marks the pane dead when its terminal closes. The two happen in either
+   order, so only both together mean the program and its output are
+   finished. *)
+let program_state ~pane fields =
+  let decimal text =
+    if text <> "" && String.for_all (fun c -> c >= '0' && c <= '9') text then
+      int_of_string_opt text
+    else None
+  in
+  let malformed what = fail (Error.Malformed_data ("invalid pane " ^ what)) in
+  match fields with
+  | id :: _ when id <> pane ->
+      fail (Error.No_such_entity { kind = "pane"; id = pane })
+  | [ _; ("0" | "1"); ""; ""; ("" | "0") ] -> Program.Running { pid = None }
+  | [ _; ("0" | "1"); ""; ""; pid ] -> (
+      match decimal pid with
+      | Some pid -> Running { pid = Some pid }
+      | None -> malformed "process ID")
+  | [ _; "0"; _; _; _ ] -> Running { pid = None }
+  | [ _; "1"; status; ""; _ ] -> (
+      match decimal status with
+      | Some status -> Ended (Exited status)
+      | None -> malformed "exit status")
+  | [ _; "1"; ""; signal; _ ] ->
+      Ended
+        (Signaled
+           (match decimal signal with
+           | Some number -> Number number
+           | None -> Name signal))
+  | _ -> malformed "exit state"
