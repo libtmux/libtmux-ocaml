@@ -336,16 +336,18 @@ let execute : type a. a operation -> a =
           in
           if body <> "" then
             fail (Error.Outcome_unknown "unexpected wait output"))
-  | Program_state target ->
-      let name, arguments = Option.get op.wire in
-      let body = C.request c ~acknowledged name arguments in
-      Command_encoding.program_state
-        ~pane:(Pane.Id.to_string (Pane.Target.id target))
-        (C.singleton
-           (protocol
-              (C.P.Metadata.decode ~dialect:c.dialect
-                 ~fields:(List.length Command_encoding.program_fields)
-                 body)))
+  | Program_state target -> (
+      match op.wire with
+      | None -> fail (Error.Malformed_data "missing program state command")
+      | Some (name, arguments) ->
+          let body = C.request c ~acknowledged name arguments in
+          Command_encoding.program_state
+            ~pane:(Pane.Id.to_string (Pane.Target.id target))
+            (C.singleton
+               (protocol
+                  (C.P.Metadata.decode ~dialect:c.dialect
+                     ~fields:(List.length Command_encoding.program_fields)
+                     body))))
   | Rename_window _ -> action ()
   | Rename_session _ -> action ()
   | Send_text _ -> action ()
