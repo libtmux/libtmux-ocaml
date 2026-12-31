@@ -101,10 +101,22 @@ observed. A program needs tmux 3.7 or newer: on an older daemon
 create nothing.
 
 A start that fails after tmux created the window removes the window. A failure
-that closes the client cannot, such as the unknown outcome a failing
-`after-new-window` hook gives. That window closes by itself after eight
-exchange timeouts, rounded up to a second, where the daemon finds `sleep` and
-`remain-on-exit` does not keep new windows.
+that closes the client cannot, such as the unknown outcome of a failing hook of
+the daemon or of a reply without the new window's IDs, and the error does not
+name the window. What stays depends on the step that failed:
+
+- Until tmux is told to keep the pane's exit, the last step before the program
+  starts, the window closes by itself after eight exchange timeouts, rounded up
+  to a second. That needs a `sleep` the daemon can find and a `remain-on-exit`
+  that does not keep new windows.
+- Between that step and the start of the program, the window stays with a dead
+  pane.
+- Once the program has started, it runs on in its window. Its pane stays after
+  it ends.
+
+tmux can take longer than the client's exchange timeout, one second by default,
+to read a command with thousands of arguments, and a timeout closes the client.
+Connect with a longer `timeout` before you start such a program.
 
 - `Program.wait` follows the program's process and returns `Exited status` or
   `Signaled signal`. A timeout leaves the program running. tmux reports a

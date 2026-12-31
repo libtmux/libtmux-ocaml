@@ -80,9 +80,12 @@ def refused(
 
 
 def abandoned(fixture: TmuxFixture) -> float:
-    """Start a program where a hook fails the creation; return when its window must be gone."""
-    fixture.command("set-hook", "-g", "after-new-window", "select-pane -t %4294967294")
-    for number, backend in enumerate(["unix", "eio"], start=1):
+    """Start programs where a hook fails a step; return when their windows must be gone."""
+    # tmux keeps the placeholder's window only once the last option is set.
+    steps = ["after-new-window", "after-set-option"]
+    cases = [(hook, backend) for hook in steps for backend in ["unix", "eio"]]
+    for number, (hook, backend) in enumerate(cases, start=1):
+        fixture.command("set-hook", "-g", hook, "select-pane -t %4294967294")
         result = subprocess.run(
             [
                 str(peer),
@@ -102,6 +105,7 @@ def abandoned(fixture: TmuxFixture) -> float:
         # tmux made the window, and the caller holds nothing that names it.
         made = f"fixture @{number} %{number} 0".encode()
         assert made in listed(fixture)[1].splitlines(), listed(fixture)
+        fixture.command("set-hook", "-gu", hook)
     return time.monotonic() + 8 * ABANDONED_TIMEOUT + 2
 
 

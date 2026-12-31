@@ -66,7 +66,8 @@ let start backend ?cwd ?environment ~session ~program args =
   ignore
     (Engine.encoded "respawn-pane"
        ([ "-t"; "%4294967295"; "-k" ] @ flags @ ("--" :: argv)));
-  (* [start] makes four exchanges, each bounded by the timeout. *)
+  (* The program replaces the placeholder within four exchanges, each bounded by
+     the timeout. *)
   let seconds =
     Float.to_int (Float.min 86_400. (Float.ceil (8. *. backend.timeout)))
   in
@@ -83,9 +84,10 @@ let start backend ?cwd ?environment ~session ~program args =
     List.iter
       (fun command -> get (backend.run command))
       [
-        retain "remain-on-exit" (Options.Choice "on");
         (* The default format draws a status line over the program's screen. *)
         retain "remain-on-exit-format" (Options.Text "");
+        (* From here the placeholder's end no longer closes the window. *)
+        retain "remain-on-exit" (Options.Choice "on");
         Operations.respawn_pane ~kill_running:true created.pane spawn;
       ]
   with

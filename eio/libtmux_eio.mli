@@ -674,13 +674,22 @@ module Program : sig
       arguments, more than 256 environment entries or a command over 1 MiB
       returns {!Libtmux.Error.Capacity}, and a daemon older than tmux 3.7
       returns {!Libtmux.Error.Unsupported_version}. None of these creates a
-      window. A later failure removes the window before it returns. A failure
-      that closes the client cannot, such as the
-      {!Libtmux.Error.Outcome_unknown} a failing hook of the daemon gives. A
-      window tmux created without the client learning of it then closes by
-      itself after eight exchange timeouts, rounded up to a second, where the
-      daemon finds [sleep] and [remain-on-exit] does not keep new windows;
-      capture again to find a window left at a later step. *)
+      window. tmux can take longer than the client's [timeout] to read a command
+      near those limits, and a timeout closes the client: connect with a longer
+      one for such a program.
+
+      A later failure removes the window before it returns. A failure that
+      closes the client cannot remove it, such as the
+      {!Libtmux.Error.Outcome_unknown} a failing hook of the daemon gives. What
+      stays then depends on the step, and the error does not name it:
+
+      - Until tmux is told to keep the pane's exit, the window closes by itself
+        after eight exchange timeouts, rounded up to a second, where the daemon
+        finds [sleep] and [remain-on-exit] does not keep new windows.
+      - After that and before the program starts, the window stays with a dead
+        pane.
+      - Once the program has started it runs on, and its pane stays after it
+        ends. *)
 
   val pane : t -> Libtmux.Pane.target
   (** The program's pane, without I/O. It stays valid until {!stop}. *)
