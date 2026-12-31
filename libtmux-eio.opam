@@ -15,8 +15,8 @@ depends: [
   "libtmux" {= version}
   "libtmux-unix" {= version}
   "libtmux-workspace" {= version}
-  "eio" {= "1.6"}
-  "eio_main" {with-test & = "1.6"}
+  "eio" {= "1.7"}
+  "eio_main" {with-test & = "1.7"}
   "alcotest" {with-test & = "1.9.1"}
   "odoc" {with-doc & = "3.2.2"}
 ]

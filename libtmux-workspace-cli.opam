@@ -17,7 +17,7 @@ depends: [
   "libtmux-json" {= version}
   "libtmux-eio" {= version}
   "libtmux-unix" {= version}
-  "eio_main" {= "1.6"}
+  "eio_main" {= "1.7"}
   "cmdliner" {= "2.1.1"}
   "cstruct" {= "6.3.0"}
   "optint" {= "0.3.0"}

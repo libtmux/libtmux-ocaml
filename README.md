@@ -56,7 +56,7 @@ $ opam switch create \
 Install the libraries and the Eio entry point:
 
 ```console
-$ opam install . eio_main.1.6
+$ opam install . eio_main.1.7
 ```
 
 Activate the switch in this shell:
