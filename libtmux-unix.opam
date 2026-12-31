@@ -16,7 +16,7 @@ depends: [
   "libtmux-workspace" {= version}
   "alcotest" {with-test & = "1.10.2"}
   "qcheck-core" {with-test & = "0.91"}
-  "odoc" {with-doc & = "3.2.2"}
+  "odoc" {with-doc & = "3.3.0"}
 ]
 build: [
   ["dune" "build" "-p" name "-j" jobs "@install" "@runtest" {with-test} "@doc" {with-doc}]

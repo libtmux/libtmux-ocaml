@@ -81,7 +81,7 @@ def export(
     artifact["port"] = "ocaml"
     artifact["repo"] = "https://github.com/libtmux/libtmux-ocaml"
     artifact["revision"] = revision
-    artifact["extractor"] = "OCaml 5.5.2 compiler-libs .cmti + odoc-parser 3.2.2"
+    artifact["extractor"] = "OCaml 5.5.2 compiler-libs .cmti + odoc-parser 3.3.0"
     artifact["sources"] = [
         {
             "product": product,
