@@ -48,10 +48,18 @@ let positive name value =
 
 let live t = if t.removed then fail Error.Closed
 
+(* From 3.7 tmux cuts a reply that took it over 100 ms to expand. A cut state
+   does not decode, and reading it changes nothing, so ask again. *)
+let rec read backend pane ~again =
+  match backend.run (Operations.program_state pane) with
+  | Error (Error.Malformed_data _) when again > 0 ->
+      read backend pane ~again:(again - 1)
+  | state -> get state
+
 (* What tmux reports for the program. The state of a process another client
    started in the pane is an error, never the program's state. *)
 let state backend t =
-  let state = get (backend.run (Operations.program_state t.created.pane)) in
+  let state = read backend t.created.pane ~again:2 in
   let (Program.Running { pid } | Ended { pid; _ }) = state in
   if t.pid <> None && pid <> t.pid then
     fail

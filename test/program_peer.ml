@@ -450,7 +450,25 @@ let raced client =
   | exit -> report "waited beside a stop" exit
   | exception Libtmux_unix__Runtime_io.Failure error ->
       failwith (Format.asprintf "the waiter lost the exit: %a" Error.pp error));
-  report "that stop" (Option.get !stopped)
+  report "that stop" (Option.get !stopped);
+  (* tmux can cut a reply short: every state read here fails once first. *)
+  let cut = ref false in
+  let run : type a. a Command.t -> (a, Error.t) result =
+   fun command ->
+    match Command.view command with
+    | Program_state _ when not !cut ->
+        cut := true;
+        Error (Error.Malformed_data "truncated metadata row")
+    | _ ->
+        cut := false;
+        U.Client.run client command
+  in
+  let backend = { backend with Runner.run } in
+  let program =
+    Runner.start backend ~session ~program:"/bin/sh" [ "-c"; "exit 7" ]
+  in
+  report "read past cut replies" (Runner.wait backend ~timeout:1. program);
+  report "that stop too" (Runner.stop backend ~grace:1. program)
 
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in

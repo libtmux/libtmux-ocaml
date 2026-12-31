@@ -44,8 +44,13 @@ EXPECTED = [
     "refused starts: windows created: 0",
     "cleanup: every program pane is gone, the session remains",
 ]
-# Two callers of one handle: a wait, and a stop that ends it.
-RACED = ["waited beside a stop: signal 15", "that stop: signal 15"]
+# Two callers of one handle, then a program whose state replies are cut.
+RACED = [
+    "waited beside a stop: signal 15",
+    "that stop: signal 15",
+    "read past cut replies: exited 7",
+    "that stop too: exited 7",
+]
 # Another client starts a process in the program's pane.
 RESPAWNED = [
     "respawned, wait: respawned",

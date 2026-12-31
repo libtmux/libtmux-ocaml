@@ -429,19 +429,22 @@ let program_pid = "@libtmux-ocaml-pid"
 
 let program_fields =
   [
-    "pane_id";
     "pane_dead";
     "pane_dead_status";
     "pane_dead_signal";
     "pane_pid";
     program_pid;
+    "pane_id";
   ]
 
 (* [display-message] still answers when it cannot find its target, with every
-   field empty, so the reply names the pane it describes. tmux fills the status
-   or the signal when it collects the program, and marks the pane dead when its
-   terminal closes. The two happen in either order, so only both together mean
-   the program and its output are finished. *)
+   field empty, so the reply names the pane it describes. It does so last: from
+   3.7 tmux stops expanding a format after 100 ms, which can empty the field it
+   is in and drops the rest, so a row that names its pane is whole.
+
+   tmux fills the status or the signal when it collects the program, and marks
+   the pane dead when its terminal closes. The two happen in either order, so
+   only both together mean the program and its output are finished. *)
 let program_state ~pane fields =
   let malformed what = fail (Error.Malformed_data ("invalid pane " ^ what)) in
   let decimal text =
@@ -457,9 +460,8 @@ let program_state ~pane fields =
     | text -> Some (number "process ID" text)
   in
   match fields with
-  | id :: _ when id <> pane ->
-      fail (Error.No_such_entity { kind = "pane"; id = pane })
-  | [ _; (("0" | "1") as dead); status; signal; reported; recorded ] -> (
+  | [ (("0" | "1") as dead); status; signal; reported; recorded; id ]
+    when id = pane -> (
       let pid =
         match process reported with None -> process recorded | pid -> pid
       in
@@ -474,4 +476,6 @@ let program_state ~pane fields =
                | Some number -> Number number
                | None -> Name signal))
       | _ -> malformed "exit state")
+  | [ dead; _; _; _; _; id ] when id <> pane && (dead = "" || id <> "") ->
+      fail (Error.No_such_entity { kind = "pane"; id = pane })
   | _ -> malformed "exit state"

@@ -335,7 +335,7 @@ let coalesced_observation () =
 let program_exit_fields () =
   let module Encoding = Libtmux_unix__Command_encoding in
   let read fields =
-    Io.protect (fun () -> Encoding.program_state ~pane:"%7" ("%7" :: fields))
+    Io.protect (fun () -> Encoding.program_state ~pane:"%7" (fields @ [ "%7" ]))
   in
   let state =
     let pid = Format.(pp_print_option pp_print_int) in
@@ -404,6 +404,14 @@ let program_exit_fields () =
       [ "0"; ""; ""; ""; "x" ];
       [ "1"; "7"; ""; "41" ];
     ];
+  Alcotest.(check bool)
+    "cut in the last field" true
+    (match
+       Io.protect (fun () ->
+           Encoding.program_state ~pane:"%7" [ "1"; "7"; ""; ""; "42"; "" ])
+     with
+    | Error (Error.Malformed_data _) -> true
+    | Ok _ | Error _ -> false);
   (* tmux answers for a pane it cannot find, with every field empty. A reply
      naming another pane is refused the same way. *)
   List.iter
@@ -412,7 +420,7 @@ let program_exit_fields () =
         "another pane" true
         (Io.protect (fun () -> Encoding.program_state ~pane:"%7" fields)
         = Error (Error.No_such_entity { kind = "pane"; id = "%7" })))
-    [ [ ""; ""; ""; ""; ""; "" ]; [ "%0"; "1"; "7"; ""; "41"; "" ] ]
+    [ [ ""; ""; ""; ""; ""; "" ]; [ "1"; "7"; ""; "41"; ""; "%0" ] ]
 
 (* The gate reads the daemon's release before anything else, so an
    unsupported one never reaches tmux. *)
