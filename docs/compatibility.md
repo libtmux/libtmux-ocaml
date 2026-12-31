@@ -1,7 +1,7 @@
 # Compatibility
 
 The compiler target is **OCaml 5.5.2**, exactly pinned. Older compilers are
-outside this implementation's scope. The development tools are Dune 3.24.2
+outside this implementation's scope. The development tools are Dune 3.25.0
 and opam 2.6.1.
 
 The implementation supports Linux and **tmux 3.3a–3.8**, including every

@@ -11,7 +11,7 @@ dev-repo: "git+https://github.com/libtmux/libtmux-ocaml.git"
 available: os = "linux"
 depends: [
   "ocaml" {= "5.5.2"}
-  "dune" {= "3.24.2"}
+  "dune" {= "3.25.0"}
   "libtmux" {= version}
   "libtmux-workspace" {= version}
   "alcotest" {with-test & = "1.9.1"}
