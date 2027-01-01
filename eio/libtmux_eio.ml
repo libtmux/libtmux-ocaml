@@ -154,11 +154,16 @@ module Lifetime = struct
 
   (* The calls whose function the fiber runs in. *)
   let enclosing : call list Eio.Fiber.key = Eio.Fiber.create_key ()
-  let finish t = Eio.Promise.resolve t.finish ()
 
   let progress t =
     t.progress <- t.progress + 1;
     Eio.Condition.broadcast t.changed
+
+  (* The client is closed, so no close waits for a call any longer. *)
+  let finish t =
+    Eio.Promise.resolve t.finish ();
+    t.calls <- [];
+    progress t
 
   let enter t call phase =
     call.phase <- phase;
@@ -320,11 +325,7 @@ module Client = struct
   let close t =
     protect (fun () ->
         C.owner t.engine.connection;
-        Eio.Cancel.protect (fun () ->
-            Eio.Fiber.first
-              (fun () -> Lifetime.drain t.lifetime)
-              (* Another close, or a failure, was faster. *)
-              (fun () -> ignore (Eio.Promise.await t.closed)));
+        Eio.Cancel.protect (fun () -> Lifetime.drain t.lifetime);
         Cleanup_internal.protect
           ~finally:(fun () ->
             Eio.Cancel.protect (fun () ->
