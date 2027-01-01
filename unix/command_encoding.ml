@@ -427,8 +427,20 @@ let created c body =
           (Error.Outcome_unknown
              (Format.asprintf "creation response: %a" Error.pp cause)))
 
+(* What a pane reports for its program. *)
+type program_report = {
+  state : Program.state;
+  (* The command tmux started it with, if the row carries it. *)
+  start_command : string option;
+  (* A pane without a terminal runs nothing. From 3.8a, [respawn-pane -E]
+     leaves one, and tmux reports no end for the program it took away. *)
+  emptied : bool;
+}
+
 let program_fields ~start_command =
-  [ "pane_dead"; "pane_dead_status"; "pane_dead_signal"; "pane_pid" ]
+  [
+    "pane_dead"; "pane_dead_status"; "pane_dead_signal"; "pane_pid"; "pane_tty";
+  ]
   @ (if start_command then [ "pane_start_command" ] else [])
   @ [ "pane_id" ]
 
@@ -439,10 +451,8 @@ let program_fields ~start_command =
 
    tmux fills the status or the signal when it collects the program, and marks
    the pane dead when its terminal closes. The two happen in either order, so
-   only both together mean the program and its output are finished.
-
-   The start command comes with the state when the row carries it. *)
-let program_state ~pane fields =
+   only both together mean the program and its output are finished. *)
+let program_report ~pane fields =
   let malformed what = fail (Error.Malformed_data ("invalid pane " ^ what)) in
   let decimal text =
     if text <> "" && String.for_all (fun c -> c >= '0' && c <= '9') text then
@@ -456,7 +466,7 @@ let program_state ~pane fields =
     | "" | "0" -> None
     | text -> Some (number "process ID" text)
   in
-  let row dead status signal pid id =
+  let state dead status signal pid id =
     match dead with
     | ("0" | "1") when id = pane -> (
         let pid = process pid in
@@ -476,7 +486,16 @@ let program_state ~pane fields =
     | _ -> malformed "exit state"
   in
   match fields with
-  | [ dead; status; signal; pid; id ] -> (row dead status signal pid id, None)
-  | [ dead; status; signal; pid; start_command; id ] ->
-      (row dead status signal pid id, Some start_command)
+  | dead :: status :: signal :: pid :: tty :: rest ->
+      let start_command, id =
+        match rest with
+        | [ id ] -> (None, id)
+        | [ start_command; id ] -> (Some start_command, id)
+        | _ -> malformed "exit state"
+      in
+      {
+        state = state dead status signal pid id;
+        start_command;
+        emptied = tty = "";
+      }
   | _ -> malformed "exit state"

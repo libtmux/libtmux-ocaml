@@ -63,14 +63,14 @@ let run backend command = get (backend.run (Engine.Command command))
    with the square of the arguments: a second for some near the size limit. *)
 let comparable = 16_384
 
-(* Read the pane's state and start command, after a command if one is given.
-   From 3.7 tmux cuts a reply that took it over 100 ms to expand. A cut state
+(* Read what the pane reports, after a command if one is given. From 3.7 tmux
+   cuts a reply that took it over 100 ms to expand. A cut state
    does not decode, and reading it changes nothing, so ask again. *)
 let read backend ?after ~start_command pane =
   let rec read ?after again =
     match backend.run (Engine.Program { pane; after; start_command }) with
     | Error (Error.Malformed_data _) when again > 0 -> read (again - 1)
-    | state -> get state
+    | report -> get report
   in
   read ?after 2
 
@@ -81,14 +81,15 @@ let pid (Program.Running { pid } | Ended { pid; _ }) = pid
    process ID says nothing: tmux 3.8 reports none once the terminal is closed. *)
 let state backend t =
   match t.identity with
-  | None -> fst (read backend ~start_command:false t.created.pane)
+  | None -> (read backend ~start_command:false t.created.pane).state
   | Some known ->
-      let state, start_command =
+      let Command_encoding.{ state; start_command; emptied } =
         read backend ~start_command:(known.start_command <> None) t.created.pane
       in
       let pid = pid state in
       if
-        (pid <> None && pid <> known.pid)
+        emptied
+        || (pid <> None && pid <> known.pid)
         || start_command <> known.start_command
       then
         fail
@@ -119,11 +120,10 @@ let remove backend t =
    hold its process by pidfd while it runs. A second report shows that tmux had
    not collected the process, so its ID was not reused before the open. *)
 let launch backend t ~start_command respawn =
-  let first, start_command =
-    read backend ~after:respawn ~start_command t.created.pane
-  in
-  t.identity <- Some { pid = pid first; start_command };
-  match first with
+  let first = read backend ~after:respawn ~start_command t.created.pane in
+  t.identity <-
+    Some { pid = pid first.state; start_command = first.start_command };
+  match first.state with
   | Ended _ | Running { pid = None } -> ()
   | Running { pid = Some pid } -> (
       match Linux.pidfd_open pid with

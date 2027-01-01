@@ -9,9 +9,9 @@ type cleanup_receipt = {
   created : Created.t list;
 }
 
-(* What a client runs: a public command, or a read of a program's state with the
-   start command tmux recorded for it. [after] runs first in the same list, so
-   the state is the one that command leaves. *)
+(* What a client runs: a public command, or a read of what a pane reports for
+   its program. [after] runs first in the same list, so the report is of what
+   that command leaves. *)
 type _ request =
   | Command : 'a Command.t -> 'a request
   | Program : {
@@ -19,7 +19,7 @@ type _ request =
       after : unit Command.t option;
       start_command : bool;
     }
-      -> (Program.state * string option) request
+      -> Command_encoding.program_report request
 
 type 'a state =
   | Queued
@@ -330,7 +330,7 @@ let finish op result =
   release op
 
 let program_reply (c : C.t) ~start_command ~pane body =
-  Command_encoding.program_state ~pane
+  Command_encoding.program_report ~pane
     (C.singleton
        (protocol
           (C.P.Metadata.decode ~dialect:c.dialect
@@ -394,12 +394,10 @@ let execute : type a. a operation -> a =
               fail (Error.Outcome_unknown "unexpected wait output"))
     | Program_state target ->
         let name, arguments = wire () in
-        let state, _ =
-          program_reply c ~start_command:false
-            ~pane:(Pane.Id.to_string (Pane.Target.id target))
-            (C.request c ~acknowledged name arguments)
-        in
-        state
+        (program_reply c ~start_command:false
+           ~pane:(Pane.Id.to_string (Pane.Target.id target))
+           (C.request c ~acknowledged name arguments))
+          .state
     | Rename_window _ -> action ()
     | Rename_session _ -> action ()
     | Send_text _ -> action ()

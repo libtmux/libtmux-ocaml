@@ -499,6 +499,27 @@ let raced ~binary ~socket =
   report "read past cut replies" (Runner.wait cutting ~timeout:1. program);
   report "that stop too" (Runner.stop cutting ~grace:1. program);
   assert (!started = 1);
+  (* From 3.8a an emptied pane names no terminal. *)
+  let without_terminal : type a. a Engine.request -> (a, Error.t) result =
+   fun request ->
+    match request with
+    | Program _ ->
+        Result.map
+          (fun (report : Libtmux_unix__Command_encoding.program_report) ->
+            { report with emptied = true })
+          (ask request)
+    | Command _ -> ask request
+  in
+  let program = Runner.start backend ~session ~program:"/bin/cat" [] in
+  (match
+     Runner.wait
+       { backend with Runner.run = without_terminal }
+       ~timeout:1. program
+   with
+  | _ -> failwith "the pane holds no program"
+  | exception Io.Failure (Error.Respawned _) ->
+      print_endline "a pane without a terminal: respawned");
+  report "that stop as well" (Runner.stop backend ~grace:1. program);
   (* tmux takes too long to print a start command near the size limit, so a
      long one is not asked for. *)
   let asked = ref [] in
@@ -527,6 +548,53 @@ let raced ~binary ~socket =
            | _ -> "mixed"))
         exit)
     [ 16_000; 17_000 ]
+
+(* Another client takes the program out of its pane, as tmux can from 3.8. That
+   release reports the hangup as the program's end, and 3.8a reports none. *)
+let emptied backend ~binary ~socket =
+  let run command = get (backend.run command) in
+  let session = first_session (fun () -> backend.run (Operations.capture ())) in
+  let outcome = function
+    | Ok exit -> ending exit
+    | Error (Error.Respawned _) -> "respawned"
+    | Error error -> Format.asprintf "%a" Error.pp error
+  in
+  let empty pane =
+    let id = Pane.Id.to_string (Pane.Target.id pane) in
+    let input = Unix.openfile "/dev/null" [ O_RDONLY; O_CLOEXEC ] 0 in
+    let client =
+      Unix.create_process binary
+        [| binary; "-S"; socket; "respawn-pane"; "-k"; "-E"; "-t"; id |]
+        input Unix.stdout Unix.stderr
+    in
+    Unix.close input;
+    assert (snd (Unix.waitpid [] client) = Unix.WEXITED 0)
+  in
+  (* Removes the pane where [stop] leaves it. *)
+  let kill pane = ignore (backend.run (Operations.kill_pane pane)) in
+
+  let program = get (backend.start ~session ~program:"/bin/cat" []) in
+  let pane = backend.pane program in
+  empty pane;
+  print_endline ("emptied, wait: " ^ outcome (backend.wait program));
+  print_endline ("emptied, stop: " ^ outcome (backend.stop program));
+  kill pane;
+
+  let program =
+    get (backend.start ~session ~program:"/bin/sh" (deaf "" ~binary ~socket))
+  in
+  let pane = backend.pane program in
+  run (Operations.wait_for "ready");
+  let pid =
+    match run (Operations.program_state pane) with
+    | Running { pid = Some pid } -> pid
+    | Running _ | Ended _ -> failwith "no running process"
+  in
+  empty pane;
+  print_endline
+    ("outlives an emptied pane, stop: " ^ outcome (backend.stop program));
+  gone pid;
+  kill pane
 
 (* A hook of the daemon blocks the queue tmux runs event hooks in. *)
 let hooked backend =
@@ -649,6 +717,7 @@ let () =
     match script with
     | "respawned" -> respawned backend ~binary ~socket
     | "hooked" -> hooked backend
+    | "emptied" -> emptied backend ~binary ~socket
     | _ -> exercise backend ~binary ~socket ~script ~root
   in
   match (Sys.argv.(3), script) with

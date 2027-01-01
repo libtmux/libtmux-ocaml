@@ -978,7 +978,8 @@ module Program : sig
 
             [pid] is [None] where tmux does not name the process: on tmux 3.8, a
             pane whose terminal is closed, whether its program has ended or not.
-        *)
+            A pane that [respawn-pane -E] emptied after its program had ended
+            reads as [Running] there. *)
 end
 
 module Environment : sig

@@ -16,6 +16,8 @@ example = build.parent / "examples/native_program.exe"
 SINCE = (3, 7, "")
 # The first release that reports no process once a pane's terminal is closed.
 HIDES_CLOSED = (3, 8, "")
+# The first release that reports no end for a program taken out of its pane.
+HIDES_EMPTIED = (3, 8, "a")
 BELOW_SINCE = "3.6b"
 UNTOUCHED = (b"$0 fixture\n", b"fixture @0 %0 0\n", b"")
 # The exchange timeout of the client whose window creation a hook fails.
@@ -54,8 +56,16 @@ RACED = [
     "that stop: signal 15",
     "read past cut replies: exited 7",
     "that stop too: exited 7",
+    "a pane without a terminal: respawned",
+    "that stop as well: signal 15",
     "16000 bytes, start command compared: exited 0",
     "17000 bytes, start command not compared: exited 0",
+]
+# Another client takes the program out of its pane.
+EMPTIED = [
+    "emptied, wait: signal 1",
+    "emptied, stop: signal 1",
+    "outlives an emptied pane, stop: signal 15",
 ]
 # A hook that blocks the queue tmux runs event hooks in.
 SLOW_HOOK = {"window-linked": "run-shell 'sleep 0.05'"}
@@ -187,6 +197,13 @@ def documented(fixture: TmuxFixture, release: str, supported: bool) -> None:
     print(f"PASS {release}: the documented program, {expected.splitlines()[-1]}")
 
 
+def emptied(hides_emptied: bool) -> list[str]:
+    """Return what the calls report once the program's pane is empty."""
+    if not hides_emptied:
+        return EMPTIED
+    return [line.partition(":")[0] + ": respawned" for line in EMPTIED]
+
+
 def respawned(hides_closed: bool) -> list[str]:
     """Return what the calls report; a hidden respawn reads as the program's."""
     return [
@@ -292,6 +309,7 @@ for binary in test_tmux_binaries():
         assert parts, release
         number = (int(parts[1]), int(parts[2]), parts[3])
         supported, hides_closed = number >= SINCE, number >= HIDES_CLOSED
+        hides_emptied = number >= HIDES_EMPTIED
         gone_by = abandoned(outer) if supported else None
         documented(outer, release, supported)
         for backend in ["unix", "eio"]:
@@ -303,6 +321,11 @@ for binary in test_tmux_binaries():
                     lines = (
                         EXPECTED
                         + shared(fixture, backend, "respawned", respawned(hides_closed))
+                        + (
+                            shared(fixture, backend, "emptied", emptied(hides_emptied))
+                            if hides_closed
+                            else []
+                        )
                         + shared(fixture, backend, "hooked", HOOKED, hooks=SLOW_HOOK)
                         # Both backends wait and stop through one runner, and
                         # only Eio can cancel a start or a stop.

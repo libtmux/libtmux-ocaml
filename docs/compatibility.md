@@ -178,6 +178,10 @@ which leaves the start command. On 3.8 these therefore read as the program:
   is lost: `wait` and `stop` return `Error.Deadline_exceeded`. `stop` removes
   the pane.
 
+tmux 3.8a [forgets the terminal](https://github.com/tmux/tmux/blob/3.8a/spawn.c#L461-L462)
+of a pane it empties. `Program` takes a pane without one for a respawned pane,
+although the clients [do not accept that release yet](https://github.com/libtmux/libtmux-ocaml/issues/6).
+
 The near-limit [mixed workload](benchmarking.md#mixed-commands-stream-pressure-and-membership-changes)
 reproduces a tmux 3.4 daemon crash in the control-client detach notification
 path. The exact 3.8 source includes the upstream null-state guard. An earlier
