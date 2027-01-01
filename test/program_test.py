@@ -72,9 +72,16 @@ EMPTIED = [
     "emptied, stop: signal 1",
     "outlives an emptied pane, stop: signal 15",
 ]
-# A hook that blocks the queue tmux runs event hooks in.
-SLOW_HOOK = {"window-linked": "run-shell 'sleep 0.05'"}
-HOOKED = ["beside a slow hook: exited 7, stopped: exited 7"] * 10
+# Hooks that block the queue tmux runs event hooks in.
+SLOW_HOOK = dict.fromkeys(
+    ["window-linked", "window-renamed", "window-layout-changed", "pane-died"],
+    "run-shell 'sleep 0.05'",
+)
+HOOKED = [
+    *["beside a slow hook: exited 7, stopped: exited 7"] * 10,
+    "running, replaced, wait: respawned, screen: respawned, stop: respawned",
+    "ended, replaced, wait: respawned, screen: respawned, stop: respawned",
+]
 # Callers of the Eio client that go away: alone, with the client's switch, and
 # with it while another fiber closes the client.
 INTERRUPTED = [

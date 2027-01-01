@@ -290,24 +290,25 @@ let gone pid =
   in
   wait 200
 
+let respawn ?(delay = "0") ~binary ~socket pane command =
+  let id = Pane.Id.to_string (Pane.Target.id pane) in
+  Unix.create_process "/bin/sh"
+    (Array.of_list
+       ([ "sh"; "-c"; "sleep \"$1\"; shift; exec \"$@\""; "sh"; delay ]
+       @ [ binary; "-S"; socket; "respawn-pane"; "-k"; "-t"; id ]
+       @ command))
+    Unix.stdin Unix.stdout Unix.stderr
+
+let finished client =
+  match Unix.waitpid [] client with
+  | _, Unix.WEXITED 0 -> ()
+  | _ -> failwith "the other client failed"
+
 let respawned backend ~binary ~socket =
   let run command = get (backend.run command) in
   let session = first_session (fun () -> backend.run (Operations.capture ())) in
   let start program args = get (backend.start ~session ~program args) in
-  let respawn ?(delay = "0") pane command =
-    let id = Pane.Id.to_string (Pane.Target.id pane) in
-    Unix.create_process "/bin/sh"
-      (Array.of_list
-         ([ "sh"; "-c"; "sleep \"$1\"; shift; exec \"$@\""; "sh"; delay ]
-         @ [ binary; "-S"; socket; "respawn-pane"; "-k"; "-t"; id ]
-         @ command))
-      Unix.stdin Unix.stdout Unix.stderr
-  in
-  let finished client =
-    match Unix.waitpid [] client with
-    | _, Unix.WEXITED 0 -> ()
-    | _ -> failwith "the other client failed"
-  in
+  let respawn = respawn ~binary ~socket in
   let state pane = run (Operations.program_state pane) in
   let running pane =
     match state pane with
@@ -685,11 +686,13 @@ let emptied backend ~binary ~socket =
   gone pid;
   kill pane
 
-(* A hook of the daemon blocks the queue tmux runs event hooks in. *)
-let hooked backend =
+(* Hooks of the daemon block the queue tmux runs event hooks in. Another client
+   then puts a process of its own in the pane, and it ends at once. *)
+let hooked backend ~binary ~socket =
   let session = first_session (fun () -> backend.run (Operations.capture ())) in
   let outcome = function
     | Ok exit -> ending exit
+    | Error (Error.Respawned _) -> "respawned"
     | Error error -> Format.asprintf "%a" Error.pp error
   in
   for _ = 1 to 10 do
@@ -699,7 +702,33 @@ let hooked backend =
     let waited = outcome (backend.wait program) in
     let stopped = outcome (backend.stop program) in
     print_endline ("beside a slow hook: " ^ waited ^ ", stopped: " ^ stopped)
-  done
+  done;
+  let theirs = Program.Exited 42 in
+  List.iter
+    (fun (label, program, args) ->
+      let program = get (backend.start ~session ~program args) in
+      let pane = backend.pane program in
+      finished
+        (respawn ~binary ~socket pane
+           [ "/bin/sh"; "-c"; "echo theirs; exit 42" ]);
+      let rec ended () =
+        match get (backend.run (Operations.program_state pane)) with
+        | Ended { exit; closed = true; _ } -> assert (exit = theirs)
+        | Running _ | Ended _ ->
+            Unix.sleepf 0.002;
+            ended ()
+      in
+      ended ();
+      let waited = outcome (backend.wait program) in
+      let read =
+        outcome (Result.map (fun _ -> theirs) (backend.screen program))
+      in
+      let stopped = outcome (backend.stop program) in
+      ended ();
+      get (backend.run (Operations.kill_pane pane));
+      Printf.printf "%s, replaced, wait: %s, screen: %s, stop: %s\n%!" label
+        waited read stopped)
+    [ ("running", "/bin/cat", []); ("ended", "/bin/sh", [ "-c"; "exit 7" ]) ]
 
 exception Sibling
 
@@ -988,7 +1017,7 @@ let () =
   let exercise backend =
     match script with
     | "respawned" -> respawned backend ~binary ~socket
-    | "hooked" -> hooked backend
+    | "hooked" -> hooked backend ~binary ~socket
     | "emptied" -> emptied backend ~binary ~socket
     | _ -> exercise backend ~binary ~socket ~script ~root
   in
