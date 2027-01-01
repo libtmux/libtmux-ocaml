@@ -124,8 +124,8 @@ module Subscription = struct
 end
 
 (* The switch a client runs on. It ends when the client closes or the caller's
-   switch ends, but not before the program calls that still need the client to
-   end a program. *)
+   switch ends. Either one first gives the program calls that still need the
+   client the time to end a program. *)
 module Lifetime = struct
   type phase =
     (* The call starts or ends its program. *)
@@ -135,10 +135,15 @@ module Lifetime = struct
     (* That function closes the client. *)
     | Closing
 
-  type call = { mutable phase : phase }
+  type call = {
+    (* The longest this call can take to end its program, in seconds. *)
+    limit : float;
+    mutable phase : phase;
+  }
 
   type t = {
     switch : Eio.Switch.t;
+    sleep : float -> unit;
     finish : unit Eio.Promise.u;
     mutable calls : call list;
     mutable draining : bool;
@@ -162,18 +167,27 @@ module Lifetime = struct
     | Closing -> false
 
   (* Take no new commands but those that end a program, and wait for the calls
-     that are ending, except those that wait for this. *)
+     that are ending, except those that wait for this. Two scopes that close
+     each other's client would wait for ever, and a scope's own cleanup can take
+     any time, so the wait has a limit. *)
   let drain t =
     t.draining <- true;
     let around = Option.value (Eio.Fiber.get enclosing) ~default:[] in
     List.iter
       (fun call -> if List.memq call around then enter t call Closing)
       t.calls;
-    while List.exists needed t.calls do
-      Eio.Condition.await_no_mutex t.changed
-    done
+    if List.exists needed t.calls then
+      let limit =
+        List.fold_left (fun limit call -> Float.max limit call.limit) 0. t.calls
+      in
+      Eio.Fiber.first
+        (fun () ->
+          while List.exists needed t.calls do
+            Eio.Condition.await_no_mutex t.changed
+          done)
+        (fun () -> t.sleep limit)
 
-  let create ~sw =
+  let create ~sw ~mono_clock =
     Eio.Switch.check sw;
     let opened, publish = Eio.Promise.create () in
     let finished, finish = Eio.Promise.create () in
@@ -183,6 +197,7 @@ module Lifetime = struct
           let t =
             {
               switch;
+              sleep = Eio.Time.Mono.sleep mono_clock;
               finish;
               calls = [];
               draining = false;
@@ -207,8 +222,8 @@ module Lifetime = struct
         `Stop_daemon);
     Eio.Promise.await opened
 
-  let during t f =
-    let call = { phase = Working } in
+  let during t ~limit f =
+    let call = { limit; phase = Working } in
     t.calls <- call :: t.calls;
     Fun.protect
       ~finally:(fun () ->
@@ -404,6 +419,7 @@ module Client = struct
                     | Error error ->
                         Streaming.retire lane (Output.Transport_error error))
             done;
+            if t.lifetime.draining then Engine.withdraw t.engine;
             match Engine.take t.engine with
             | Some (Engine.Pack op as job) ->
                 (match op.request with
@@ -439,7 +455,7 @@ module Client = struct
 
   (* [connect] returns a connection, and what else it learnt. *)
   let establish ~cleanup ~sw ~process_mgr ~mono_clock connect =
-    let lifetime = Lifetime.create ~sw in
+    let lifetime = Lifetime.create ~sw ~mono_clock in
     match
       connect
         ~io:
@@ -545,18 +561,25 @@ module Program = struct
       | Reading | Starting | Stopping -> pause ()
     in
     let perform step request =
-      Result.bind
-        (Client.submit_request ~slot:(Runner.takes_slot step) client request)
-        (match step with
-        | Runner.Reading | Stopping -> Client.await
-        | Starting ->
-            Client.await_or ~persist:(fun op ->
-                Engine.cancel op;
-                match Engine.inspect op with Not_started -> false | _ -> true)
-        | Removing ->
-            Client.await_or ~persist:(fun op ->
-                Engine.hasten op;
-                true))
+      match
+        Result.bind
+          (Client.submit_request ~slot:(Runner.takes_slot step) client request)
+          (match step with
+          | Runner.Reading | Stopping -> Client.await
+          | Starting ->
+              Client.await_or ~persist:(fun op ->
+                  Engine.cancel op;
+                  match Engine.inspect op with
+                  | Not_started -> false
+                  | _ -> true)
+          | Removing ->
+              Client.await_or ~persist:(fun op ->
+                  Engine.hasten op;
+                  true))
+      with
+      (* Only a close withdraws the command of a caller that still waits. *)
+      | Error Error.Not_started -> Error Error.Closed
+      | result -> result
     in
     Runner.
       {
@@ -570,11 +593,13 @@ module Program = struct
         timeout = connection.timeout;
       }
 
-  (* Keep the client open until [f] has cleaned up. *)
-  let during (client : Client.t) f =
+  (* Keep the client open until [f] has cleaned up. That takes at most [grace]
+     and six timeouts, behind one exchange under way. *)
+  let during ?(grace = 0.) (client : Client.t) f =
     protect (fun () ->
         C.owner client.engine.connection;
-        Lifetime.during client.lifetime f)
+        let limit = grace +. (8. *. client.engine.connection.timeout) in
+        Lifetime.during client.lifetime ~limit f)
 
   let start ?cwd ?environment client ~session ~program args =
     during client (fun _ ->
@@ -595,11 +620,12 @@ module Program = struct
     protect (fun () -> Runner.screen (backend t.client) ?scratch_dir t.owned)
 
   let stop ?(grace = Io.shutdown_grace) t =
-    during t.client (fun _ -> Runner.stop (backend t.client) ~grace t.owned)
+    during ~grace t.client (fun _ ->
+        Runner.stop (backend t.client) ~grace t.owned)
 
   let with_ ?cwd ?environment ?(grace = Io.shutdown_grace) client ~session
       ~program args f =
-    during client (fun call ->
+    during ~grace client (fun call ->
         Runner.with_ (backend client) ?cwd ?environment ~grace ~session ~program
           args (fun owned ->
             Lifetime.run_body client.lifetime call (fun () ->

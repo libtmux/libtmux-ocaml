@@ -41,11 +41,13 @@ Captures, reads and subscriptions share the client's payload budget and process
 slots. The [capacity guide](streaming.md#plan-shared-capacity) shows their combined
 reservations and how to leave headroom for service operations.
 
-Eio `Client.close` rejects new commands and subscriptions as soon as it starts,
-then waits for `Program` calls that are starting or ending a program. Concurrent
-closes wait for one shared teardown, and a later close keeps an earlier failure,
-so a closed client does not prove its resources were released. Check the
-client's `Cleanup` report for secondary failures.
+Eio `Client.close` rejects new commands and subscriptions as soon as it starts
+and withdraws the commands tmux was not yet sent. It then waits for `Program`
+calls that are starting or ending a program, at most the longest grace of a call
+in progress and eight exchange timeouts. Concurrent closes wait for one shared
+teardown, and a later close keeps an earlier failure, so a closed client does
+not prove its resources were released. Check the client's `Cleanup` report for
+secondary failures.
 
 The [complete recovery example](recovery.md) cancels an active waiter, awaits
 the same retained operation and checks server state before its next mutation.

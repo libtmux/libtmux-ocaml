@@ -460,6 +460,11 @@ let take client =
       client.active <- job :: client.active;
       Some job
 
+(* Withdraw the commands tmux was not sent, but for those that end a program. *)
+let withdraw client =
+  C.owner client.connection;
+  List.iter (fun (Pack op) -> if op.slot then cancel op) client.queue
+
 let retire ?(cause = Error.Closed) client =
   C.owner client.connection;
   client.connection.closed <- true;

@@ -108,6 +108,13 @@ QUEUED = [
     "windows it created: 0",
     "cancelled stop returns: before the queue is empty",
     "its pane is removed",
+    "close beside a queued start returns: before the queue is empty",
+    "windows that start created: 0",
+]
+# A close waits for the calls that end a program, up to a limit.
+LIMITED = [
+    "cancelled scopes that close each other's client: both end",
+    "stop beside a close, with a long grace: signal 9",
 ]
 # More scopes than a client admits commands, all ending together.
 CROWD = [
@@ -382,6 +389,7 @@ for binary in test_tmux_binaries():
                                 fixture, backend, "queued", QUEUED, hooks=SLOW_COMMAND
                             )
                             + shared(fixture, backend, "crowd", CROWD, timeout=60)
+                            + shared(fixture, backend, "limited", LIMITED, timeout=20)
                         )
                         # The same daemon, reported as the newest release refused.
                         + refused(

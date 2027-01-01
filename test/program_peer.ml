@@ -968,17 +968,19 @@ let interrupted ~socket ~root connect =
 
 (* An Eio caller cancelled while ten commands of others, which a hook of the
    daemon slows, wait ahead of its own. *)
-let queued client =
+let queued connect =
+  connected connect @@ fun client ->
   let run command = E.Client.run client command in
   let session = first_session (fun () -> E.Client.capture client) in
+  let queue client =
+    List.init 10 (fun _ ->
+        get
+          (E.Client.submit client
+             (Operations.set_option Options.Server ~name:"buffer-limit"
+                (Options.Integer 50L))))
+  in
   let cancelled_behind label f =
-    let ahead =
-      List.init 10 (fun _ ->
-          get
-            (E.Client.submit client
-               (Operations.set_option Options.Server ~name:"buffer-limit"
-                  (Options.Integer 50L))))
-    in
+    let ahead = queue client in
     Eio.Fiber.first
       (fun () ->
         f ();
@@ -1000,7 +1002,86 @@ let queued client =
   cancelled_behind "cancelled stop returns" (fun () ->
       ignore (E.Program.stop ~grace:30. program));
   assert (Iarray.length (Snapshot.panes (get (E.Client.capture client))) = 1);
-  print_endline "its pane is removed"
+  print_endline "its pane is removed";
+  (* A close takes back what tmux was not sent, of others and of a start. *)
+  let before = numbered run session in
+  Eio.Switch.run (fun sw ->
+      let other = connect sw in
+      let session = first_session (fun () -> E.Client.capture other) in
+      let ahead = queue other in
+      Eio.Fiber.both
+        (fun () ->
+          match E.Program.start other ~session ~program:"/bin/cat" [] with
+          | Error Error.Closed -> ()
+          | Error error -> failwith (Format.asprintf "%a" Error.pp error)
+          | Ok _ -> failwith "start ignored the close")
+        (fun () -> get (E.Client.close other));
+      print_endline
+        ("close beside a queued start returns: "
+        ^
+        match get (E.Operation.inspect (List.nth ahead 9)) with
+        | Not_started -> "before the queue is empty"
+        | _ -> "after the whole queue"));
+  Printf.printf "windows that start created: %d\n%!"
+    (numbered run session - before - 1)
+
+(* How long a close waits. Two scopes, cancelled together, close each other's
+   client, so each close would wait for the other until its limit ends it. A
+   close beside a stop waits for a grace that is longer than the rest of its
+   limit. *)
+let limited ~root connect =
+  connected connect @@ fun client ->
+  Eio.Switch.run (fun sw ->
+      (* A snapshot fails when a window appears while it is taken. *)
+      let opened () =
+        let client = connect sw in
+        (client, first_session (fun () -> E.Client.capture client))
+      in
+      let one = opened () and two = opened () and three = opened () in
+      let scope (mine, session) (theirs, _) enter () =
+        match
+          E.Program.with_ mine ~session ~program:"/bin/cat" [] (fun _ ->
+              Eio.Promise.resolve enter ();
+              Fun.protect Eio.Fiber.await_cancel ~finally:(fun () ->
+                  get (E.Client.close theirs)))
+        with
+        | Ok () | Error _ -> failwith "scope ignored cancellation"
+      in
+      let crossed () =
+        let first, enter_first = Eio.Promise.create () in
+        let second, enter_second = Eio.Promise.create () in
+        Eio.Fiber.first
+          (fun () ->
+            Eio.Fiber.both
+              (scope one two enter_first)
+              (scope two one enter_second))
+          (fun () ->
+            Eio.Promise.await first;
+            Eio.Promise.await second)
+      in
+      let stopped () =
+        let client, session = three in
+        let ready = Filename.concat root "ready" in
+        let program =
+          get
+            (E.Program.start client ~session ~program:"/bin/sh"
+               [ "-c"; "trap '' TERM; : >\"$1\"; exec sleep 20"; "sh"; ready ])
+        in
+        while not (Sys.file_exists ready) do
+          Eio_unix.sleep 0.01
+        done;
+        Eio.Fiber.pair
+          (fun () -> E.Program.stop ~grace:4.5 program)
+          (fun () -> get (E.Client.close client))
+      in
+      let (), (exit, ()) = Eio.Fiber.pair crossed stopped in
+      print_endline "cancelled scopes that close each other's client: both end";
+      report "stop beside a close, with a long grace" (get exit));
+  (* A close that gives up leaves the pane. *)
+  Iarray.to_list (Snapshot.panes (get (E.Client.capture client)))
+  |> List.tl
+  |> List.iter (fun pane ->
+      get (E.Client.run client (Operations.kill_pane (Pane.target pane))))
 
 (* More scopes than the client admits commands, and all end together. *)
 let crowd client =
@@ -1084,7 +1165,8 @@ let () =
   | "unix", "raced" -> raced ~binary ~socket
   | "eio", "interrupted" ->
       connecting ~timeout:5. ~binary endpoint (interrupted ~socket ~root)
-  | "eio", "queued" -> eio ~binary endpoint queued
+  | "eio", "queued" -> connecting ~binary endpoint queued
+  | "eio", "limited" -> connecting ~timeout:0.5 ~binary endpoint (limited ~root)
   | "eio", "crowd" -> eio ~binary endpoint crowd
   | "unix", _ ->
       unix ~binary endpoint (fun client ->
