@@ -300,9 +300,12 @@ module Client = struct
             done;
             match Engine.take t.engine with
             | Some (Engine.Pack op as job) ->
-                (match Command.view op.command with
-                | Wait_for _ -> worker ~sw t (fun () -> Engine.run job)
-                | _ -> Engine.run job);
+                (match op.request with
+                | Command command -> (
+                    match Command.view command with
+                    | Wait_for _ -> worker ~sw t (fun () -> Engine.run job)
+                    | _ -> Engine.run job)
+                | Program _ -> Engine.run job);
                 if connection.closed then close_exn t else pump ()
             | None ->
                 Eio.Fiber.first
@@ -338,11 +341,13 @@ module Client = struct
         in
         of_connection ~sw ~mono_clock connection)
 
-  let submit t command =
+  let submit_request t request =
     protect (fun () ->
         check_admission t;
-        let inner = Engine.submit t.engine command in
+        let inner = Engine.submit t.engine request in
         Operation.{ inner; changed = t.changed })
+
+  let submit t command = submit_request t (Command command)
 
   let await op =
     try
@@ -361,7 +366,8 @@ module Client = struct
       Engine.cancel op.inner;
       raise exn
 
-  let run t command = Result.bind (submit t command) await
+  let run_request t request = Result.bind (submit_request t request) await
+  let run t command = run_request t (Command command)
 
   let subscribe ?session ?capacity_bytes ?capacity_events t pane =
     protect (fun () ->
@@ -413,7 +419,7 @@ module Program = struct
     in
     Runner.
       {
-        run = (fun command -> Client.run client command);
+        run = (fun request -> Client.run_request client request);
         pause;
         shield = Eio.Cancel.protect;
         hold = C.hold connection;

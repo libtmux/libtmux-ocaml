@@ -935,11 +935,14 @@ end
     Another client can respawn the program's pane, and the pane then belongs to
     the process it started. {!Program.wait}, {!Program.screen}, {!Program.stop}
     and {!Program.with_} return {!Libtmux.Error.Respawned}: they do not report
-    that process's exit or screen, signal it or remove its pane. The program is
-    the process whose ID the pane reports before {!Program.start} returns. One
-    respawn is missed, on tmux 3.8: a hook tmux runs for an event, such as
-    [pane-died], starts a process in the pane and that process has ended too.
-    Its exit and screen are then taken for the program's. *)
+    that process's exit or screen, signal it or remove its pane. They know it by
+    the process ID and the start command the pane reports, and tmux 3.8 reports
+    no process ID once the pane's terminal is closed. There, a process that has
+    ended is taken for the program when it was started with the program's own
+    command, as [respawn-pane] without a command does, or when that command is
+    over 16 KiB. A pane that [respawn-pane -E] emptied is taken for the
+    program's too. The exit is then the hangup that ended the program, but the
+    screen can show another client's text. *)
 module Program : sig
   type t
   (** One started program and the pane it runs in. The handle belongs to the

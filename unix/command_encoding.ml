@@ -427,19 +427,10 @@ let created c body =
           (Error.Outcome_unknown
              (Format.asprintf "creation response: %a" Error.pp cause)))
 
-(* The pane option in which a [pane-created] hook records each process tmux
-   starts there: tmux 3.8 drops [pane_pid] once the pane's terminal is closed. *)
-let program_pid = "@libtmux-ocaml-pid"
-
-let program_fields =
-  [
-    "pane_dead";
-    "pane_dead_status";
-    "pane_dead_signal";
-    "pane_pid";
-    program_pid;
-    "pane_id";
-  ]
+let program_fields ~start_command =
+  [ "pane_dead"; "pane_dead_status"; "pane_dead_signal"; "pane_pid" ]
+  @ (if start_command then [ "pane_start_command" ] else [])
+  @ [ "pane_id" ]
 
 (* [display-message] still answers when it cannot find its target, with every
    field empty, so the reply names the pane it describes. It does so last: from
@@ -448,7 +439,9 @@ let program_fields =
 
    tmux fills the status or the signal when it collects the program, and marks
    the pane dead when its terminal closes. The two happen in either order, so
-   only both together mean the program and its output are finished. *)
+   only both together mean the program and its output are finished.
+
+   The start command comes with the state when the row carries it. *)
 let program_state ~pane fields =
   let malformed what = fail (Error.Malformed_data ("invalid pane " ^ what)) in
   let decimal text =
@@ -463,23 +456,27 @@ let program_state ~pane fields =
     | "" | "0" -> None
     | text -> Some (number "process ID" text)
   in
+  let row dead status signal pid id =
+    match dead with
+    | ("0" | "1") when id = pane -> (
+        let pid = process pid in
+        let ended exit = Program.Ended { exit; pid; closed = dead = "1" } in
+        match (status, signal) with
+        | "", "" -> Program.Running { pid }
+        | status, "" -> ended (Exited (number "exit status" status))
+        | "", signal ->
+            ended
+              (Signaled
+                 (match decimal signal with
+                 | Some number -> Number number
+                 | None -> Name signal))
+        | _ -> malformed "exit state")
+    | dead when id <> pane && (dead = "" || id <> "") ->
+        fail (Error.No_such_entity { kind = "pane"; id = pane })
+    | _ -> malformed "exit state"
+  in
   match fields with
-  | [ (("0" | "1") as dead); status; signal; reported; recorded; id ]
-    when id = pane -> (
-      let pid =
-        match process reported with None -> process recorded | pid -> pid
-      in
-      let ended exit = Program.Ended { exit; pid; closed = dead = "1" } in
-      match (status, signal) with
-      | "", "" -> Program.Running { pid }
-      | status, "" -> ended (Exited (number "exit status" status))
-      | "", signal ->
-          ended
-            (Signaled
-               (match decimal signal with
-               | Some number -> Number number
-               | None -> Name signal))
-      | _ -> malformed "exit state")
-  | [ dead; _; _; _; _; id ] when id <> pane && (dead = "" || id <> "") ->
-      fail (Error.No_such_entity { kind = "pane"; id = pane })
+  | [ dead; status; signal; pid; id ] -> (row dead status signal pid id, None)
+  | [ dead; status; signal; pid; start_command; id ] ->
+      (row dead status signal pid id, Some start_command)
   | _ -> malformed "exit state"

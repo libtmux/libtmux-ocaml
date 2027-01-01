@@ -9,6 +9,18 @@ type cleanup_receipt = {
   created : Created.t list;
 }
 
+(* What a client runs: a public command, or a read of a program's state with the
+   start command tmux recorded for it. [after] runs first in the same list, so
+   the state is the one that command leaves. *)
+type _ request =
+  | Command : 'a Command.t -> 'a request
+  | Program : {
+      pane : Pane.target;
+      after : unit Command.t option;
+      start_command : bool;
+    }
+      -> (Program.state * string option) request
+
 type 'a state =
   | Queued
   | Not_started
@@ -29,8 +41,8 @@ type t = {
 
 and 'a operation = {
   client : t;
-  command : 'a Command.t;
-  wire : (string * string list) option;
+  request : 'a request;
+  wire : (string * string list) list;
   id : string;
   bytes : int;
   mutable state : 'a state;
@@ -90,6 +102,24 @@ let key = function
   | Control c when c >= 'a' && c <= 'z' -> "C-" ^ String.make 1 c
   | Control _ ->
       fail (Error.Invalid_input "control keys require a lowercase ASCII letter")
+
+let program_query ~pane ~start_command =
+  ( "display-message",
+    [
+      "-p";
+      "-t";
+      pane;
+      "-F";
+      protocol
+        (C.P.Metadata.format (Command_encoding.program_fields ~start_command));
+    ] )
+
+let require_programs (connection : C.t) =
+  if
+    not
+      (Capabilities.supported Capabilities.program_owned
+         ~version:connection.version)
+  then fail (Error.Unsupported_version connection.version)
 
 let prepare : type a. C.t -> a Command.t -> (string * string list) option =
  fun connection command ->
@@ -184,30 +214,31 @@ let prepare : type a. C.t -> a Command.t -> (string * string list) option =
       Some ("wait-for", args)
   | Program_state target ->
       (* Part of the program run: its registry entry lists this call. *)
-      if
-        not
-          (Capabilities.supported Capabilities.program_owned
-             ~version:connection.version)
-      then fail (Error.Unsupported_version connection.version);
-      Some
-        ( "display-message",
-          [
-            "-p";
-            "-t";
-            pane target;
-            "-F";
-            protocol (C.P.Metadata.format Command_encoding.program_fields);
-          ] )
+      require_programs connection;
+      Some (program_query ~pane:(pane target) ~start_command:false)
   | Mutate command -> Some (Command_encoding.mutation connection command)
   | (Create_session _ | Create_window _ | Split_pane _ | Break_pane _) as
     creation ->
       Some (Command_encoding.create connection creation)
 
+let wire : type a. C.t -> a request -> (string * string list) list =
+ fun connection -> function
+  | Command command -> Option.to_list (prepare connection command)
+  | Program { pane; after; start_command } ->
+      require_programs connection;
+      C.target connection (Pane.Target.source pane);
+      Option.to_list (Option.bind after (prepare connection))
+      @ [
+          program_query
+            ~pane:(Pane.Id.to_string (Pane.Target.id pane))
+            ~start_command;
+        ]
+
 let queue_limit = 1_048_576
 
-(* The bytes a command takes in the queue, or the reason it could not be
-   admitted to an empty one. *)
-let encoded name args =
+(* The bytes a list of commands takes in the queue, or the reason it could not
+   be admitted to an empty one. *)
+let encoded commands =
   ignore
     (List.fold_left
        (fun size arg ->
@@ -215,23 +246,28 @@ let encoded name args =
            fail
              (Error.Capacity { resource = "command bytes"; limit = queue_limit });
          size + String.length arg)
-       0 args);
-  (* The rest of a request: the command that marks the end of its replies. *)
-  match C.P.Command.render ~max_bytes:(queue_limit - 160) name args with
-  | Ok text -> String.length text + 160
-  | Error (C.P.Malformed message) -> fail (Error.Invalid_input message)
-  | Error (C.P.Limit _) ->
-      fail
-        (Error.Capacity
-           { resource = "encoded command bytes"; limit = queue_limit })
+       0
+       (List.concat_map snd commands));
+  (* Around the commands: the separator after each, and the command that marks
+     the end of the replies. *)
+  let separator = 3 and ending = 160 in
+  List.fold_left
+    (fun size (name, args) ->
+      let size = size + separator in
+      match C.P.Command.render ~max_bytes:(queue_limit - size) name args with
+      | Ok text -> size + String.length text
+      | Error (C.P.Malformed message) -> fail (Error.Invalid_input message)
+      | Error (C.P.Limit _) ->
+          fail
+            (Error.Capacity
+               { resource = "encoded command bytes"; limit = queue_limit }))
+    ending commands
 
-let admit client command =
+let admit client request =
   C.owner client.connection;
   if client.connection.closed then fail Error.Closed;
-  let wire = prepare client.connection command in
-  let bytes =
-    match wire with None -> 512 | Some (name, args) -> encoded name args
-  in
+  let wire = wire client.connection request in
+  let bytes = match wire with [] -> 512 | commands -> encoded commands in
   if client.admitted >= 64 then
     fail (Error.Capacity { resource = "admitted commands"; limit = 64 });
   if bytes > queue_limit - client.bytes then
@@ -242,7 +278,7 @@ let admit client command =
   let op =
     {
       client;
-      command;
+      request;
       wire;
       id =
         Generation.to_string (Source.generation client.connection.source)
@@ -260,14 +296,14 @@ let admit client command =
   client.changed ();
   op
 
-let submit client command =
+let submit client request =
   C.owner client.connection;
   if client.connection.closed then fail Error.Closed;
   if client.admitted >= 64 then
     fail (Error.Capacity { resource = "admitted commands"; limit = 64 });
   C.Budget.during client.connection.budget
     (2 * 1024 * 1024)
-    (fun () -> admit client command)
+    (fun () -> admit client request)
 
 let finish op result =
   (match op.state with
@@ -293,75 +329,106 @@ let finish op result =
       | result -> set op (Finished result)));
   release op
 
+let program_reply (c : C.t) ~start_command ~pane body =
+  Command_encoding.program_state ~pane
+    (C.singleton
+       (protocol
+          (C.P.Metadata.decode ~dialect:c.dialect
+             ~max_field:c.lane.framer.max_frame
+             ~fields:
+               (List.length (Command_encoding.program_fields ~start_command))
+             body)))
+
 let execute : type a. a operation -> a =
  fun op ->
   let c = op.client.connection in
   C.check c;
   set op Written;
   let acknowledged () = set op Acknowledged in
+  let wire () =
+    match op.wire with
+    | [ command ] -> command
+    | _ -> fail (Error.Malformed_data "expected one command")
+  in
   let action () =
-    let name, args = Option.get op.wire in
+    let name, args = wire () in
     C.no_output c ~acknowledged name args
   in
   let creation () =
-    let name, args = Option.get op.wire in
+    let name, args = wire () in
     let replied body = op.created <- [ Command_encoding.created c body ] in
     ignore (C.request c ~acknowledged ~replied name args);
     match op.created with
     | [ created ] -> created
     | _ -> fail (Error.Malformed_data "missing creation receipt")
   in
-  match Command.view op.command with
-  | Capture -> Acquisition.snapshot c
-  | Capture_environment (scope, hidden) ->
-      let _, arguments = Option.get op.wire in
-      Environment_io.capture c scope hidden arguments
-  | Capture_options (scope, include_inherited) ->
-      let _, arguments = Option.get op.wire in
-      Options_io.capture c scope include_inherited arguments
-  | Read_option (_, name, _) ->
-      let _, arguments = Option.get op.wire in
-      Options_io.read c name arguments
-  | Capture_hooks scope ->
-      let _, arguments = Option.get op.wire in
-      Options_io.capture ~hooks:true c scope false arguments
-  | Read_hook (_, name, _) ->
-      let _, arguments = Option.get op.wire in
-      Options_io.read c name arguments
-  | Capture_text { pane; start; end_; scratch_dir } ->
-      Rendered.capture ~scratch_dir c pane ~start ~end_
-  | Wait_for channel ->
-      C.with_auxiliary c (fun lane ->
-          let body =
-            C.raw lane ~pidfd:(Some c.pidfd)
-              ~deadline:(Linux.now () +. c.timeout)
-              ~acknowledged "wait-for" [ channel ]
-          in
-          if body <> "" then
-            fail (Error.Outcome_unknown "unexpected wait output"))
-  | Program_state target -> (
-      match op.wire with
-      | None -> fail (Error.Malformed_data "missing program state command")
-      | Some (name, arguments) ->
-          let body = C.request c ~acknowledged name arguments in
-          Command_encoding.program_state
+  let run : type a. a Command.t -> a =
+   fun command ->
+    match Command.view command with
+    | Capture -> Acquisition.snapshot c
+    | Capture_environment (scope, hidden) ->
+        let _, arguments = wire () in
+        Environment_io.capture c scope hidden arguments
+    | Capture_options (scope, include_inherited) ->
+        let _, arguments = wire () in
+        Options_io.capture c scope include_inherited arguments
+    | Read_option (_, name, _) ->
+        let _, arguments = wire () in
+        Options_io.read c name arguments
+    | Capture_hooks scope ->
+        let _, arguments = wire () in
+        Options_io.capture ~hooks:true c scope false arguments
+    | Read_hook (_, name, _) ->
+        let _, arguments = wire () in
+        Options_io.read c name arguments
+    | Capture_text { pane; start; end_; scratch_dir } ->
+        Rendered.capture ~scratch_dir c pane ~start ~end_
+    | Wait_for channel ->
+        C.with_auxiliary c (fun lane ->
+            let body =
+              C.raw lane ~pidfd:(Some c.pidfd)
+                ~deadline:(Linux.now () +. c.timeout)
+                ~acknowledged "wait-for" [ channel ]
+            in
+            if body <> "" then
+              fail (Error.Outcome_unknown "unexpected wait output"))
+    | Program_state target ->
+        let name, arguments = wire () in
+        let state, _ =
+          program_reply c ~start_command:false
             ~pane:(Pane.Id.to_string (Pane.Target.id target))
-            (C.singleton
-               (protocol
-                  (C.P.Metadata.decode ~dialect:c.dialect
-                     ~fields:(List.length Command_encoding.program_fields)
-                     body))))
-  | Rename_window _ -> action ()
-  | Rename_session _ -> action ()
-  | Send_text _ -> action ()
-  | Send_keys _ -> action ()
-  | Signal _ -> action ()
-  | Mutate Kill_server -> C.kill_server c
-  | Mutate _ -> action ()
-  | Create_session _ -> creation ()
-  | Create_window _ -> creation ()
-  | Split_pane _ -> creation ()
-  | Break_pane _ -> creation ()
+            (C.request c ~acknowledged name arguments)
+        in
+        state
+    | Rename_window _ -> action ()
+    | Rename_session _ -> action ()
+    | Send_text _ -> action ()
+    | Send_keys _ -> action ()
+    | Signal _ -> action ()
+    | Mutate Kill_server -> C.kill_server c
+    | Mutate _ -> action ()
+    | Create_session _ -> creation ()
+    | Create_window _ -> creation ()
+    | Split_pane _ -> creation ()
+    | Break_pane _ -> creation ()
+  in
+  match op.request with
+  | Command command -> run command
+  | Program { pane; start_command; _ } -> (
+      let reply body =
+        program_reply c ~start_command
+          ~pane:(Pane.Id.to_string (Pane.Target.id pane))
+          body
+      in
+      match C.requests c ~acknowledged op.wire with
+      | [ body ] | [ ""; body ] -> reply body
+      | _ ->
+          Cleanup.protect
+            ~finally:(fun () -> C.close c)
+            (fun () ->
+              fail
+                (Error.Outcome_unknown "unexpected output of a program's start"))
+      )
 
 let take client =
   match client.queue with

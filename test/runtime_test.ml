@@ -335,7 +335,8 @@ let coalesced_observation () =
 let program_exit_fields () =
   let module Encoding = Libtmux_unix__Command_encoding in
   let read fields =
-    Io.protect (fun () -> Encoding.program_state ~pane:"%7" (fields @ [ "%7" ]))
+    Io.protect (fun () ->
+        fst (Encoding.program_state ~pane:"%7" (fields @ [ "%7" ])))
   in
   let state =
     let pid = Format.(pp_print_option pp_print_int) in
@@ -362,32 +363,20 @@ let program_exit_fields () =
     (fun (label, fields, expected) ->
       Alcotest.(check (result state error)) label (Ok expected) (read fields))
     [
-      ("status", [ "1"; "7"; ""; "41"; "" ], ended (Exited 7));
-      ( "signal number",
-        [ "1"; ""; "15"; "41"; "" ],
-        ended (Signaled (Number 15)) );
-      ( "signal name",
-        [ "1"; ""; "TERM"; "41"; "" ],
-        ended (Signaled (Name "TERM")) );
-      ("running", [ "0"; ""; ""; "41"; "" ], Running { pid = Some 41 });
-      ( "terminal closed first",
-        [ "1"; ""; ""; "41"; "" ],
-        Running { pid = Some 41 } );
-      ( "collected first",
-        [ "0"; "7"; ""; "41"; "" ],
-        ended ~closed:false (Exited 7) );
-      ("no process", [ "0"; ""; ""; "0"; "" ], Running { pid = None });
+      ("status", [ "1"; "7"; ""; "41" ], ended (Exited 7));
+      ("signal number", [ "1"; ""; "15"; "41" ], ended (Signaled (Number 15)));
+      ("signal name", [ "1"; ""; "TERM"; "41" ], ended (Signaled (Name "TERM")));
+      ("running", [ "0"; ""; ""; "41" ], Running { pid = Some 41 });
+      ("terminal closed first", [ "1"; ""; ""; "41" ], Running { pid = Some 41 });
+      ("collected first", [ "0"; "7"; ""; "41" ], ended ~closed:false (Exited 7));
+      ("no process", [ "0"; ""; ""; "0" ], Running { pid = None });
       (* tmux 3.8 reports no process once the terminal is closed. *)
-      ("recorded process", [ "1"; "7"; ""; ""; "42" ], ended ~pid:42 (Exited 7));
-      ( "recorded process, running",
-        [ "0"; ""; ""; ""; "42" ],
-        Running { pid = Some 42 } );
-      ( "a reported process wins",
-        [ "0"; ""; ""; "41"; "42" ],
-        Running { pid = Some 41 } );
-      ( "unrecorded process",
-        [ "1"; "7"; ""; ""; "" ],
+      ( "ended without a process",
+        [ "1"; "7"; ""; "" ],
         Ended { exit = Exited 7; pid = None; closed = true } );
+      ( "with its start command",
+        [ "1"; "7"; ""; "41"; "\"sh -c true\"" ],
+        ended (Exited 7) );
     ];
   List.iter
     (fun fields ->
@@ -397,18 +386,17 @@ let program_exit_fields () =
         | Error (Error.Malformed_data _) -> true
         | Ok _ | Error _ -> false))
     [
-      [ "1"; "7"; "15"; "41"; "" ];
-      [ "1"; "x"; ""; "41"; "" ];
-      [ "2"; ""; ""; "41"; "" ];
-      [ "0"; ""; ""; "x"; "" ];
-      [ "0"; ""; ""; ""; "x" ];
-      [ "1"; "7"; ""; "41" ];
+      [ "1"; "7"; "15"; "41" ];
+      [ "1"; "x"; ""; "41" ];
+      [ "2"; ""; ""; "41" ];
+      [ "0"; ""; ""; "x" ];
+      [ "1"; "7"; "" ];
     ];
   Alcotest.(check bool)
     "cut in the last field" true
     (match
        Io.protect (fun () ->
-           Encoding.program_state ~pane:"%7" [ "1"; "7"; ""; ""; "42"; "" ])
+           Encoding.program_state ~pane:"%7" [ "1"; "7"; ""; "41"; "" ])
      with
     | Error (Error.Malformed_data _) -> true
     | Ok _ | Error _ -> false);
@@ -418,9 +406,14 @@ let program_exit_fields () =
     (fun fields ->
       Alcotest.(check bool)
         "another pane" true
-        (Io.protect (fun () -> Encoding.program_state ~pane:"%7" fields)
+        (Io.protect (fun () -> fst (Encoding.program_state ~pane:"%7" fields))
         = Error (Error.No_such_entity { kind = "pane"; id = "%7" })))
-    [ [ ""; ""; ""; ""; ""; "" ]; [ "1"; "7"; ""; "41"; ""; "%0" ] ]
+    [
+      [ ""; ""; ""; ""; "" ];
+      [ "1"; "7"; ""; "41"; "%0" ];
+      [ ""; ""; ""; ""; ""; "" ];
+      [ "1"; "7"; ""; "41"; "cat"; "%0" ];
+    ]
 
 (* tmux runs a command of one word in a shell, so a program alone needs another
    program before it. *)

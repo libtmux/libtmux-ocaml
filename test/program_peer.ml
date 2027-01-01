@@ -212,9 +212,9 @@ let exercise backend ~binary ~socket ~script ~root =
       ( "too many variables",
         List.init 257 (fun index -> ("V" ^ Int.to_string index, "")),
         [] );
-      (* This command alone is under 1 MiB. The marker that ends its replies
-         takes the request over it. *)
-      ("a request over the limit", [], [ String.make 1_048_440 'x' ]);
+      (* These commands alone are under 1 MiB. The marker that ends their
+         replies takes the request over it. *)
+      ("a request over the limit", [], [ String.make 1_048_300 'x' ]);
     ];
   let created = numbered () - before - 1 in
   print_endline ("refused starts: windows created: " ^ Int.to_string created);
@@ -296,29 +296,34 @@ let respawned backend ~binary ~socket =
     print_endline (label ^ ": the other process runs on")
   in
 
+  (* The same command again, so only the process ID tells the two apart. *)
   let program = start "/bin/cat" [] in
   let pane = backend.pane program in
-  finished (respawn pane [ "/bin/cat" ]);
+  finished (respawn pane []);
   let pid = running pane in
   show "respawned, wait" ending (backend.wait program);
   show "respawned, screen" (fun _ -> "read") (backend.screen program);
   show "respawned, stop" ending (backend.stop program);
   untouched "respawned" pane pid;
 
-  List.iter
-    (fun (label, command) ->
-      let program = start "/bin/sh" [ "-c"; "exit 7" ] in
-      let pane = backend.pane program in
-      finished (respawn pane command);
-      ended pane;
-      show (label ^ ", wait") ending (backend.wait program);
-      show (label ^ ", stop") ending (backend.stop program);
-      ended pane;
-      run (Operations.kill_pane pane))
-    [
-      ("respawned and ended", [ "/bin/sh"; "-c"; "exit 5" ]);
-      ("same command again", []);
-    ];
+  let program = start "/bin/sh" [ "-c"; "exit 7" ] in
+  let pane = backend.pane program in
+  finished (respawn pane [ "/bin/sh"; "-c"; "exit 5" ]);
+  ended pane;
+  show "respawned and ended, wait" ending (backend.wait program);
+  show "respawned and ended, stop" ending (backend.stop program);
+  ended pane;
+  run (Operations.kill_pane pane);
+
+  (* Without a command of its own, tmux 3.8 shows nothing of the respawn once
+     its process has ended, and stop then removes the pane. *)
+  let program = start "/bin/sh" [ "-c"; "exit 7" ] in
+  let pane = backend.pane program in
+  finished (respawn pane []);
+  ended pane;
+  show "same command again, wait" ending (backend.wait program);
+  show "same command again, stop" ending (backend.stop program);
+  ignore (backend.run (Operations.kill_pane pane));
 
   let program = start "/bin/cat" [] in
   let pane = backend.pane program in
@@ -420,26 +425,39 @@ let abandoned start =
 
 (* Two callers of one handle, as two fibers are: while the first waits, the
    second stops the program and removes its pane. A waiter yields in the
-   runner's pause, so the second caller runs there. *)
-let raced ~binary ~socket client =
+   runner's pause, so the second caller runs there. Then replies of tmux that
+   the runner has to do without. *)
+let raced ~binary ~socket =
+  let module Connection = Libtmux_unix__Connection in
+  let module Engine = Libtmux_unix__Engine in
+  let module Io = Libtmux_unix__Runtime_io in
   let module Runner = Libtmux_unix__Program_runner in
+  let connection =
+    Connection.connect ~io:(Io.blocking ()) ~binary
+      (Endpoint.socket_path socket)
+  in
+  let engine = Engine.create connection in
+  Fun.protect ~finally:(fun () -> Engine.close engine) @@ fun () ->
+  let ask : type a. a Engine.request -> (a, Error.t) result =
+   fun request ->
+    Io.protect (fun () -> Engine.await_owned (Engine.submit engine request))
+  in
   let pause ~read ~seconds = ignore (Unix.select read [] [] seconds) in
   let backend =
     Runner.
       {
-        run = (fun command -> U.Client.run client command);
+        run = ask;
         pause;
         shield = (fun f -> f ());
-        hold = (fun fd -> { descriptor = Some fd });
-        let_go =
-          (fun held ->
-            Option.iter Unix.close held.descriptor;
-            held.descriptor <- None);
-        version = U.Client.version client;
+        hold = Connection.hold connection;
+        let_go = Connection.let_go connection;
+        version = connection.version;
         timeout = 1.;
       }
   in
-  let session = first_session (fun () -> U.Client.capture client) in
+  let session =
+    first_session (fun () -> ask (Command (Operations.capture ())))
+  in
   let program = Runner.start backend ~session ~program:"/bin/cat" [] in
   let stopped = ref None in
   let waiter =
@@ -454,53 +472,76 @@ let raced ~binary ~socket client =
   in
   (match Runner.wait waiter ~timeout:5. program with
   | exit -> report "waited beside a stop" exit
-  | exception Libtmux_unix__Runtime_io.Failure error ->
+  | exception Io.Failure error ->
       failwith (Format.asprintf "the waiter lost the exit: %a" Error.pp error));
   report "that stop" (Option.get !stopped);
-  (* tmux can cut a reply short: every state read here fails once first. *)
-  let cut = ref false in
-  let run : type a. a Command.t -> (a, Error.t) result =
-   fun command ->
-    match Command.view command with
-    | Program_state _ when not !cut ->
+  (* tmux can cut a state short after it started the program: each read here
+     fails once first. *)
+  let cut = ref false and started = ref 0 in
+  let cutting : type a. a Engine.request -> (a, Error.t) result =
+   fun request ->
+    match request with
+    | Program { after; _ } when not !cut ->
+        if after <> None then incr started;
+        ignore (ask request);
         cut := true;
         Error (Error.Malformed_data "truncated metadata row")
+    | Program { after = Some _; _ } -> failwith "the program was started twice"
     | _ ->
         cut := false;
-        U.Client.run client command
+        ask request
   in
-  let backend = { backend with Runner.run } in
+  let cutting = { backend with Runner.run = cutting } in
   let program =
-    Runner.start backend ~session ~program:"/bin/sh" [ "-c"; "exit 7" ]
+    Runner.start cutting ~session ~program:"/bin/sh" [ "-c"; "exit 7" ]
   in
-  report "read past cut replies" (Runner.wait backend ~timeout:1. program);
-  report "that stop too" (Runner.stop backend ~grace:1. program);
-  (* A start that is interrupted once the program runs. *)
-  let own = ref None in
-  let run : type a. a Command.t -> (a, Error.t) result =
-   fun command ->
-    match (Command.view command, !own) with
-    | Program_state _, None -> (
-        get (U.Client.run client (Operations.wait_for "ready"));
-        let state = U.Client.run client command in
-        match (Command.view command, state) with
-        | Program_state _, Ok (Program.Running { pid = Some pid }) ->
-            own := Some (pid, `Interrupt);
-            state
-        | _ -> failwith "no running process")
-    | Program_state _, Some (pid, `Interrupt) ->
-        own := Some (pid, `Interrupted);
-        raise Exit
-    | _ -> U.Client.run client command
+  report "read past cut replies" (Runner.wait cutting ~timeout:1. program);
+  report "that stop too" (Runner.stop cutting ~grace:1. program);
+  assert (!started = 1);
+  (* tmux takes too long to print a start command near the size limit, so a
+     long one is not asked for. *)
+  let asked = ref [] in
+  let asking : type a. a Engine.request -> (a, Error.t) result =
+   fun request ->
+    (match request with
+    | Program { start_command; _ } -> asked := start_command :: !asked
+    | Command _ -> ());
+    ask request
   in
-  let backend = { backend with Runner.run } in
-  match
-    Runner.start backend ~session ~program:"/bin/sh" (deaf "" ~binary ~socket)
-  with
-  | _ -> failwith "the interrupted start returned"
-  | exception Exit ->
-      gone (fst (Option.get !own));
-      print_endline "interrupted start: the program is gone"
+  let asking = { backend with Runner.run = asking } in
+  List.iter
+    (fun size ->
+      asked := [];
+      let program =
+        Runner.start asking ~session ~program:"/bin/true"
+          [ String.make size 'x' ]
+      in
+      let exit = Runner.wait asking ~timeout:1. program in
+      ignore (Runner.stop asking ~grace:1. program);
+      report
+        (Printf.sprintf "%d bytes, start command %s" size
+           (match List.sort_uniq compare !asked with
+           | [ true ] -> "compared"
+           | [ false ] -> "not compared"
+           | _ -> "mixed"))
+        exit)
+    [ 16_000; 17_000 ]
+
+(* A hook of the daemon blocks the queue tmux runs event hooks in. *)
+let hooked backend =
+  let session = first_session (fun () -> backend.run (Operations.capture ())) in
+  let outcome = function
+    | Ok exit -> ending exit
+    | Error error -> Format.asprintf "%a" Error.pp error
+  in
+  for _ = 1 to 10 do
+    let program =
+      get (backend.start ~session ~program:"/bin/sh" [ "-c"; "exit 7" ])
+    in
+    let waited = outcome (backend.wait program) in
+    let stopped = outcome (backend.stop program) in
+    print_endline ("beside a slow hook: " ^ waited ^ ", stopped: " ^ stopped)
+  done
 
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
@@ -527,8 +568,10 @@ let () =
     if script = "abandoned" then Some (float_of_string root) else None
   in
   let exercise backend =
-    if script = "respawned" then respawned backend ~binary ~socket
-    else exercise backend ~binary ~socket ~script ~root
+    match script with
+    | "respawned" -> respawned backend ~binary ~socket
+    | "hooked" -> hooked backend
+    | _ -> exercise backend ~binary ~socket ~script ~root
   in
   match (Sys.argv.(3), script) with
   | "unix", ("refused" | "abandoned") ->
@@ -547,7 +590,7 @@ let () =
             ~with_:(fun ~session ~program args f ->
               E.Program.with_ client ~session ~program args f)
             ~state:(E.Client.program_state client))
-  | "unix", "raced" -> unix ~binary endpoint (raced ~binary ~socket)
+  | "unix", "raced" -> raced ~binary ~socket
   | "unix", _ ->
       unix ~binary endpoint (fun client ->
           exercise

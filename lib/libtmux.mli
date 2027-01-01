@@ -977,9 +977,8 @@ module Program : sig
             still arrive; once it is true the screen no longer changes.
 
             [pid] is [None] where tmux does not name the process: on tmux 3.8, a
-            pane whose terminal is closed. The backends' [Program] modules
-            record the process of the panes they start, so [pid] is known for
-            those. *)
+            pane whose terminal is closed, whether its program has ended or not.
+        *)
 end
 
 module Environment : sig

@@ -3,7 +3,7 @@ open Runtime_io
 module Capabilities = Libtmux__Capabilities
 
 type backend = {
-  run : 'a. 'a Command.t -> ('a, Error.t) result;
+  run : 'a. 'a Engine.request -> ('a, Error.t) result;
   (* Return once a descriptor is readable or the time has passed. *)
   pause : read:Unix.file_descr list -> seconds:float -> unit;
   (* Keep bounded cleanup running when the caller is being cancelled. *)
@@ -15,12 +15,20 @@ type backend = {
   timeout : float;
 }
 
+(* What tmux reported for the program in the exchange that started it. *)
+type identity = {
+  (* Unknown when that report was cut and tmux 3.8 had closed the program's
+     terminal before the next one. *)
+  pid : int option;
+  (* Unknown for a command over [comparable] bytes. *)
+  start_command : string option;
+}
+
 type t = {
   created : Created.t;
-  (* The first process tmux reported for the program. A pane that reports
-     another one was respawned. *)
-  mutable pid : int option;
-  (* That process, while its exit is not known. *)
+  (* Known once the program is started. *)
+  mutable identity : identity option;
+  (* The program's process, while its exit is not known. *)
   mutable process : Connection.held option;
   mutable exit : Program.exit option;
   mutable removed : bool;
@@ -47,25 +55,44 @@ let positive name value =
     fail (Error.Invalid_input (name ^ " must be finite and positive"))
 
 let live t = if t.removed then fail Error.Closed
+let run backend command = get (backend.run (Engine.Command command))
 
-(* From 3.7 tmux cuts a reply that took it over 100 ms to expand. A cut state
+(* tmux joins a pane's start command anew for every report, in time that grows
+   with the square of the arguments: a second for some near the size limit. *)
+let comparable = 16_384
+
+(* Read the pane's state and start command, after a command if one is given.
+   From 3.7 tmux cuts a reply that took it over 100 ms to expand. A cut state
    does not decode, and reading it changes nothing, so ask again. *)
-let rec read backend pane ~again =
-  match backend.run (Operations.program_state pane) with
-  | Error (Error.Malformed_data _) when again > 0 ->
-      read backend pane ~again:(again - 1)
-  | state -> get state
+let read backend ?after ~start_command pane =
+  let rec read ?after again =
+    match backend.run (Engine.Program { pane; after; start_command }) with
+    | Error (Error.Malformed_data _) when again > 0 -> read (again - 1)
+    | state -> get state
+  in
+  read ?after 2
+
+let pid (Program.Running { pid } | Ended { pid; _ }) = pid
 
 (* What tmux reports for the program. The state of a process another client
-   started in the pane is an error, never the program's state. *)
+   started in the pane is an error, never the program's state. A missing
+   process ID says nothing: tmux 3.8 reports none once the terminal is closed. *)
 let state backend t =
-  let state = read backend t.created.pane ~again:2 in
-  let (Program.Running { pid } | Ended { pid; _ }) = state in
-  if t.pid <> None && pid <> t.pid then
-    fail
-      (Error.Respawned
-         { pane = Pane.Id.to_string (Pane.Target.id t.created.pane) });
-  state
+  match t.identity with
+  | None -> fst (read backend ~start_command:false t.created.pane)
+  | Some known ->
+      let state, start_command =
+        read backend ~start_command:(known.start_command <> None) t.created.pane
+      in
+      let pid = pid state in
+      if
+        (pid <> None && pid <> known.pid)
+        || start_command <> known.start_command
+      then
+        fail
+          (Error.Respawned
+             { pane = Pane.Id.to_string (Pane.Target.id t.created.pane) });
+      state
 
 let let_go backend t =
   Option.iter backend.let_go t.process;
@@ -76,8 +103,8 @@ let let_go backend t =
 let remove backend t =
   if not t.removed then (
     (match
-       if t.pid <> None then ignore (state backend t : Program.state);
-       get (backend.run (Operations.kill_pane t.created.pane))
+       if t.identity <> None then ignore (state backend t : Program.state);
+       run backend (Operations.kill_pane t.created.pane)
      with
     | () | (exception Failure (Error.No_such_entity _)) -> ()
     | exception Failure (Error.Command_failed { message; _ })
@@ -86,29 +113,17 @@ let remove backend t =
     t.removed <- true;
     let_go backend t)
 
-(* Have the pane record every process tmux starts in it, by a hook only tmux
-   3.8 has. That release drops the process ID of a pane whose terminal is
-   closed, so an ended replacement would read as the program. *)
-let record_processes backend pane =
-  let name = "pane-created" in
-  if Result.is_ok (Options.describe ~version:backend.version name) then
-    let id = Pane.Id.to_string (Pane.Target.id pane) in
-    let option = Command_encoding.program_pid in
-    let arguments = [ "-p"; "-F"; "-t"; id; option; "#{pane_pid}" ] in
-    get
-      (backend.run
-         (Operations.set_hook (Options.Pane pane) ~name
-            [ { name = "set-option"; arguments } ]))
-
-(* Record the process tmux started, and hold it by pidfd while it runs: two
-   reads around the open agree on a program tmux has not collected, so the PID
-   cannot have been reused in between. *)
-let identify backend t =
-  match state backend t with
-  | Program.Running { pid = None } | Ended { pid = None; _ } ->
-      fail (Error.Malformed_data "the program's pane reports no process ID")
-  | Running { pid = Some pid } | Ended { pid = Some pid; _ } -> (
-      t.pid <- Some pid;
+(* Start the program, record what tmux reports for it in the same exchange and
+   hold its process by pidfd while it runs. A second report shows that tmux had
+   not collected the process, so its ID was not reused before the open. *)
+let launch backend t ~start_command respawn =
+  let first, start_command =
+    read backend ~after:respawn ~start_command t.created.pane
+  in
+  t.identity <- Some { pid = pid first; start_command };
+  match first with
+  | Ended _ | Running { pid = None } -> ()
+  | Running { pid = Some pid } -> (
       match Linux.pidfd_open pid with
       | exception Unix.Unix_error (Unix.ESRCH, _, _) -> ()
       | fd -> (
@@ -135,38 +150,39 @@ let start backend ?cwd ?environment ~session ~program args =
     [ Capabilities.program_argv; Capabilities.program_owned ];
   let spawn = Spawn.make ?cwd ?environment (Exec { program; args }) in
   let flags, argv = Command_encoding.spawn spawn in
-  (* The longest respawn this program can become, refused here as its
-     admission would be, while there is no window to remove. *)
+  let start_command =
+    List.fold_left (fun size arg -> size + String.length arg + 1) 0 argv
+    <= comparable
+  in
+  (* The longest request this program can become, refused here as its admission
+     would be, while there is no window to remove. *)
+  let pane = "%4294967295" in
   ignore
-    (Engine.encoded "respawn-pane"
-       ([ "-t"; "%4294967295"; "-k" ] @ flags @ ("--" :: argv)));
-  (* The program replaces the placeholder within five exchanges, each bounded
+    (Engine.encoded
+       [
+         ("respawn-pane", [ "-t"; pane; "-k" ] @ flags @ ("--" :: argv));
+         Engine.program_query ~pane ~start_command;
+       ]);
+  (* The program replaces the placeholder within three exchanges, each bounded
      by the timeout. *)
   let seconds =
     Float.to_int (Float.min 86_400. (Float.ceil (8. *. backend.timeout)))
   in
   let created =
-    get
-      (backend.run
-         (Operations.create_window ~spawn:(placeholder ~seconds) session))
+    run backend (Operations.create_window ~spawn:(placeholder ~seconds) session)
   in
   let t =
-    { created; pid = None; process = None; exit = None; removed = false }
+    { created; identity = None; process = None; exit = None; removed = false }
   in
   let scope = Options.Pane created.pane in
-  let set name value =
-    get (backend.run (Operations.set_option scope ~name value))
-  in
+  let set name value = run backend (Operations.set_option scope ~name value) in
   match
     (* The default format draws a status line over the program's screen. *)
     set "remain-on-exit-format" (Options.Text "");
-    record_processes backend created.pane;
     (* From here the placeholder's end no longer closes the window. *)
     set "remain-on-exit" (Options.Choice "on");
-    get
-      (backend.run
-         (Operations.respawn_pane ~kill_running:true created.pane spawn));
-    identify backend t
+    launch backend t ~start_command
+      (Operations.respawn_pane ~kill_running:true created.pane spawn)
   with
   | () -> t
   | exception exn ->
@@ -244,17 +260,16 @@ let wait backend ~timeout t =
 
 let screen backend ?scratch_dir t =
   live t;
-  let snapshot = get (backend.run (Operations.capture ())) in
+  let snapshot = run backend (Operations.capture ()) in
   let id = Pane.Target.id t.created.pane in
   match Snapshot.find_pane snapshot id with
   | None ->
       fail (Error.No_such_entity { kind = "pane"; id = Pane.Id.to_string id })
   | Some pane ->
       let rows =
-        get
-          (backend.run
-             (Operations.capture_text ?scratch_dir pane ~start:0
-                ~end_:(Pane.height pane - 1)))
+        run backend
+          (Operations.capture_text ?scratch_dir pane ~start:0
+             ~end_:(Pane.height pane - 1))
       in
       (* A pane that still holds the program held it when the rows were read. *)
       ignore (state backend t : Program.state);

@@ -83,7 +83,7 @@ module Client = struct
   let submit t command =
     Runtime_io.protect (fun () ->
         Connection.exclusive t.engine.connection (fun () ->
-            Engine.submit t.engine command))
+            Engine.submit t.engine (Command command)))
 
   let await_owned ?cancel op =
     match cancel with
@@ -95,10 +95,12 @@ module Client = struct
         Connection.exclusive op.Engine.client.connection (fun () ->
             await_owned ?cancel op))
 
-  let run ?cancel t command =
+  let run_request ?cancel t request =
     Runtime_io.protect (fun () ->
         Connection.exclusive t.engine.connection (fun () ->
-            await_owned ?cancel (Engine.submit t.engine command)))
+            await_owned ?cancel (Engine.submit t.engine request)))
+
+  let run ?cancel t command = run_request ?cancel t (Command command)
 
   let subscribe ?session ?capacity_bytes ?capacity_events t pane =
     Runtime_io.protect (fun () ->
@@ -157,7 +159,7 @@ module Program = struct
     in
     Program_runner.
       {
-        run = (fun command -> Client.run ?cancel client command);
+        run = (fun request -> Client.run_request ?cancel client request);
         pause;
         shield = (fun f -> f ());
         hold = Connection.hold connection;

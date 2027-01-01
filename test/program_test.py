@@ -14,6 +14,8 @@ standin = build / "tmux_standin.exe"
 example = build.parent / "examples/native_program.exe"
 # The first release that runs a program, and the newest one before it.
 SINCE = (3, 7, "")
+# The first release that reports no process once a pane's terminal is closed.
+HIDES_CLOSED = (3, 8, "")
 BELOW_SINCE = "3.6b"
 UNTOUCHED = (b"$0 fixture\n", b"fixture @0 %0 0\n", b"")
 # The exchange timeout of the client whose window creation a hook fails.
@@ -45,14 +47,19 @@ EXPECTED = [
     "refused starts: windows created: 0",
     "cleanup: every program pane is gone, the session remains",
 ]
-# Two callers of one handle, then a program whose state replies are cut.
+# Two callers of one handle, then a program whose state replies are cut, then
+# commands on both sides of the longest one that is compared.
 RACED = [
     "waited beside a stop: signal 15",
     "that stop: signal 15",
     "read past cut replies: exited 7",
     "that stop too: exited 7",
-    "interrupted start: the program is gone",
+    "16000 bytes, start command compared: exited 0",
+    "17000 bytes, start command not compared: exited 0",
 ]
+# A hook that blocks the queue tmux runs event hooks in.
+SLOW_HOOK = {"window-linked": "run-shell 'sleep 0.05'"}
+HOOKED = ["beside a slow hook: exited 7, stopped: exited 7"] * 10
 # Another client starts a process in the program's pane.
 RESPAWNED = [
     "respawned, wait: respawned",
@@ -173,10 +180,27 @@ def documented(fixture: TmuxFixture, release: str, supported: bool) -> None:
     print(f"PASS {release}: the documented program, {expected.splitlines()[-1]}")
 
 
+def respawned(hides_closed: bool) -> list[str]:
+    """Return what the calls report; a hidden respawn reads as the program's."""
+    return [
+        line.replace(": respawned", ": exited 7")
+        if hides_closed and line.startswith("same command again")
+        else line
+        for line in RESPAWNED
+    ]
+
+
 def shared(
-    fixture: TmuxFixture, backend: str, mode: str, lines: list[str]
+    fixture: TmuxFixture,
+    backend: str,
+    mode: str,
+    lines: list[str],
+    *,
+    hooks: dict[str, str] | None = None,
 ) -> list[str]:
     """Run one mode of the peer in which somebody else reaches the program too."""
+    for name, command in (hooks or {}).items():
+        fixture.command("set-hook", "-g", name, command)
     result = subprocess.run(
         [
             str(peer),
@@ -193,6 +217,8 @@ def shared(
     )
     assert result.stdout.decode().splitlines() == lines, (result.stdout, result.stderr)
     assert result.returncode == 0, (fixture.binary, result.stderr)
+    for name in hooks or {}:
+        fixture.command("set-hook", "-gu", name)
     assert listed(fixture) == UNTOUCHED
     return lines
 
@@ -248,13 +274,14 @@ def ran(fixture: TmuxFixture, backend: str) -> None:
 
 
 for binary in test_tmux_binaries():
-    with TmuxFixture(binary) as hooked:
-        release = hooked.command("-V").stdout.decode().split()[-1]
+    with TmuxFixture(binary) as outer:
+        release = outer.command("-V").stdout.decode().split()[-1]
         parts = re.fullmatch(r"(\d+)\.(\d+)([a-z]?)", release)
         assert parts, release
-        supported = (int(parts[1]), int(parts[2]), parts[3]) >= SINCE
-        gone_by = abandoned(hooked) if supported else None
-        documented(hooked, release, supported)
+        number = (int(parts[1]), int(parts[2]), parts[3])
+        supported, hides_closed = number >= SINCE, number >= HIDES_CLOSED
+        gone_by = abandoned(outer) if supported else None
+        documented(outer, release, supported)
         for backend in ["unix", "eio"]:
             with TmuxFixture(binary) as fixture:
                 assert listed(fixture) == UNTOUCHED
@@ -263,7 +290,8 @@ for binary in test_tmux_binaries():
                     ran(fixture, backend)
                     lines = (
                         EXPECTED
-                        + shared(fixture, backend, "respawned", RESPAWNED)
+                        + shared(fixture, backend, "respawned", respawned(hides_closed))
+                        + shared(fixture, backend, "hooked", HOOKED, hooks=SLOW_HOOK)
                         # Both backends wait and stop through one runner.
                         + (
                             shared(fixture, backend, "raced", RACED)
@@ -293,7 +321,7 @@ for binary in test_tmux_binaries():
                 print(f"PASS {release} {backend}: {outcome}")
         if gone_by is not None:
             # Nothing removes those windows but their own placeholders.
-            while listed(hooked) != UNTOUCHED:
-                assert time.monotonic() < gone_by, listed(hooked)
+            while listed(outer) != UNTOUCHED:
+                assert time.monotonic() < gone_by, listed(outer)
                 time.sleep(0.02)
             print(f"PASS {release}: a window the caller never held closes by itself")

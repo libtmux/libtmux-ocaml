@@ -135,14 +135,21 @@ let first_frame lane ~deadline =
   if startup_frame lane ~deadline ~command:"attach-session" <> "" then
     fail (Error.Malformed_data "unexpected attach output")
 
-let raw lane ~pidfd ~deadline ?(acknowledged = fun () -> ())
-    ?(replied = fun _ -> ()) ?(notification = fun _ -> ()) name arguments =
+(* Run the commands as one list. tmux turns to no other client between them,
+   unless a hook waits there, and skips the rest once one fails. *)
+let group lane ~pidfd ~deadline ?(acknowledged = fun () -> ())
+    ?(replied = fun _ -> ()) ?(notification = fun _ -> ()) commands =
   let marker = "libtmux-ocaml-" ^ Linux.nonce () in
-  let command = protocol (P.Command.render name arguments) in
+  let line =
+    String.concat " ; "
+      (List.map
+         (fun (name, arguments) -> protocol (P.Command.render name arguments))
+         commands)
+  in
   let ending = protocol (P.Command.render "display-message" [ "-p"; marker ]) in
-  let group = P.Group.create ~marker ~count:1 in
+  let group = P.Group.create ~marker ~count:(List.length commands) in
   Runtime_io.write lane.io lane.process ~pidfd ~deadline
-    (command ^ "\n" ^ ending ^ "\n");
+    (line ^ "\n" ^ ending ^ "\n");
   let rec receive () =
     let item = event lane ~pidfd ~deadline in
     (match item with
@@ -153,7 +160,7 @@ let raw lane ~pidfd ~deadline ?(acknowledged = fun () -> ())
     | _ -> ());
     match protocol (P.Group.accept group item) with
     | None -> receive ()
-    | Some receipt -> (
+    | Some receipt ->
         Iarray.iter
           (fun (frame : P.frame) ->
             if (not frame.ok) || frame.body <> "" then
@@ -165,14 +172,27 @@ let raw lane ~pidfd ~deadline ?(acknowledged = fun () -> ())
           receipt.callbacks;
         if receipt.diagnostics <> [] then
           fail (Error.Outcome_unknown (String.concat "\n" receipt.diagnostics));
-        match Iarray.get receipt.replies 0 with
-        | P.Group.Succeeded body -> body
-        | P.Group.Failed message ->
-            fail (Error.Command_failed { command = name; message })
-        | P.Group.Skipped ->
-            fail (Error.Malformed_data "first command was skipped"))
+        List.map2
+          (fun (command, _) -> function
+            | P.Group.Succeeded body -> body
+            | P.Group.Failed message ->
+                fail (Error.Command_failed { command; message })
+            | P.Group.Skipped ->
+                fail (Error.Malformed_data (command ^ " was skipped")))
+          commands
+          (Iarray.to_list receipt.replies)
   in
   receive ()
+
+let single = function
+  | [ body ] -> body
+  | _ -> fail (Error.Malformed_data "unexpected number of replies")
+
+let raw lane ~pidfd ~deadline ?acknowledged ?replied ?notification name
+    arguments =
+  single
+    (group lane ~pidfd ~deadline ?acknowledged ?replied ?notification
+       [ (name, arguments) ])
 
 let metadata_raw lane ~pidfd ~deadline ~dialect name arguments fields =
   let template = protocol (P.Metadata.format fields) in
@@ -283,15 +303,15 @@ let connect ?timeout ~io ~binary endpoint =
     ~arguments:(Runtime_io.arguments ~binary endpoint)
     ~initial:first_frame endpoint
 
-let request t ?acknowledged ?replied name arguments =
+let requests t ?acknowledged ?replied commands =
   check t;
   Budget.during t.budget
     (8 * 1024 * 1024)
     (fun () ->
       try
-        raw t.lane ~pidfd:(Some t.pidfd)
+        group t.lane ~pidfd:(Some t.pidfd)
           ~deadline:(Linux.now () +. t.timeout)
-          ?acknowledged ?replied name arguments
+          ?acknowledged ?replied commands
       with
       | Failure (Error.Command_failed _ as error) -> fail error
       | exn ->
@@ -299,6 +319,9 @@ let request t ?acknowledged ?replied name arguments =
           Cleanup.protect
             ~finally:(fun () -> close t)
             (fun () -> Printexc.raise_with_backtrace exn bt))
+
+let request t ?acknowledged ?replied name arguments =
+  single (requests t ?acknowledged ?replied [ (name, arguments) ])
 
 let metadata t name arguments fields =
   let template = protocol (P.Metadata.format fields) in

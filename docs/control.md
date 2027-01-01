@@ -135,8 +135,8 @@ Another client can respawn the program's pane. The pane then belongs to the
 process that client started: `wait`, `screen`, `stop` and `with_` return
 `Error.Respawned`, and leave that process and its pane alone. `stop` and
 `with_` still end a program that outlived its terminal. An exit `wait` has
-returned stays known. On tmux 3.8 one respawn can be missed, by a hook tmux
-runs for an event; [Compatibility](compatibility.md) describes it.
+returned stays known. tmux 3.8 hides some respawns whose process has ended;
+[Compatibility](compatibility.md) lists them.
 
 The [program example](../examples/native_program.ml) starts a shell with one
 literal argument, waits until its output is on the screen, lets it exit and

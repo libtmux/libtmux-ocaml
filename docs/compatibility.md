@@ -157,20 +157,26 @@ is finished when that first process is; removing the pane then hangs up
 whatever still holds its terminal.
 
 `Program` tells its own process from one another client started in the pane
-with `respawn-pane` by the process ID the pane reports, and returns
-`Error.Respawned` for any other. tmux 3.7 reports the ID after the program has
-ended
+with `respawn-pane`, and returns `Error.Respawned` for any other. It compares
+the process ID and the start command the pane reports with those tmux reported
+in the exchange that started the program. tmux 3.7 reports the ID after the
+program has ended
 ([`format.c` at 3.7](https://github.com/tmux/tmux/blob/3.7/format.c#L2280-L2287)).
 tmux 3.8 reports none once the pane's terminal is closed
 ([`format.c` at 3.8](https://github.com/tmux/tmux/blob/3.8/format.c#L2580-L2585)),
-so on 3.8 `Program.start` sets a `pane-created` hook on its own pane, which
-[runs for each respawn](https://github.com/tmux/tmux/blob/3.8/options-table.c#L2006-L2007)
-and stores the new process ID in the pane option `@libtmux-ocaml-pid`. Both go
-with the pane. The hook does not run for a respawn that a command of another
-event hook makes, such as `pane-died`
-([`hooks.c`](https://github.com/tmux/tmux/blob/3.8/hooks.c#L246-L248)). That
-respawn is noticed while its process runs; once that process has ended too,
-its exit and screen read as the program's.
+which leaves the start command. On 3.8 these therefore read as the program:
+
+- A process that has ended and was started with the program's own command, as
+  `respawn-pane` without a command does. Its exit and screen are reported, and
+  `stop` removes the pane.
+- A process that has ended, started with any command, when the program's own is
+  over 16 KiB. tmux can take a second to print a command near the size limit,
+  so a long one is not compared.
+- A pane that `respawn-pane -E` emptied. Emptying hangs up a running program,
+  and that is the exit reported, but the screen can show another client's text.
+  When the program had ended before, and `wait` had not returned yet, its exit
+  is lost: `wait` and `stop` return `Error.Deadline_exceeded`. `stop` removes
+  the pane.
 
 The near-limit [mixed workload](benchmarking.md#mixed-commands-stream-pressure-and-membership-changes)
 reproduces a tmux 3.4 daemon crash in the control-client detach notification
