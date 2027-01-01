@@ -121,9 +121,10 @@ graph: 2 sessions, 2 windows, 3 links, 2 panes
 ### [`Program.with_`][program-with]: start a program, read its exit and screen
 
 [`Program.with_`][program-with] runs an executable with literal arguments in a
-window of its own, hands your function a handle and removes the window when the
-function returns. [`native_program.ml`](../examples/native_program.ml) waits
-for the program's exit and reads its final screen:
+window of its own, hands your function a handle and removes the program's pane
+when the function returns.
+[`native_program.ml`](../examples/native_program.ml) waits for the program's
+exit and reads its final screen:
 
 ```console
 $ opam exec -- dune exec examples/native_program.exe -- tmux

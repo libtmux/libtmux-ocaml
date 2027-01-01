@@ -392,7 +392,8 @@ scrollback. More: [operations](docs/operations.md), including
 [`Program.start`][unix-program-start] runs an executable with literal arguments
 in a window of its own, [`Program.wait`][unix-program-wait] returns its exit
 status or signal and [`Program.screen`][unix-program-screen] reads its final
-screen. `with_` does that around a function and removes the window afterwards.
+screen. `with_` does that around a function and removes the program's pane
+afterwards, which closes the window unless another client added a pane to it.
 From the [program example](examples/native_program.ml):
 
 <!-- example: examples/native_program.ml#run -->
