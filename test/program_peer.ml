@@ -88,6 +88,12 @@ let exercise backend ~binary ~socket ~script ~root =
   report "program alone" (get (backend.wait ~timeout:5. program));
   ignore (get (backend.stop program));
 
+  let assigned = Filename.concat root "NAME=value" in
+  Unix.symlink "/bin/true" assigned;
+  let program = start assigned [] in
+  report "program alone, named like a variable" (get (backend.wait program));
+  ignore (get (backend.stop program));
+
   (* tmux reports a program it could not execute as an exit like any other. *)
   let missing = Filename.concat root "missing" in
   let program = start missing [ "argument" ] in

@@ -422,6 +422,24 @@ let program_exit_fields () =
         = Error (Error.No_such_entity { kind = "pane"; id = "%7" })))
     [ [ ""; ""; ""; ""; ""; "" ]; [ "1"; "7"; ""; "41"; ""; "%0" ] ]
 
+(* tmux runs a command of one word in a shell, so a program alone needs another
+   program before it. *)
+let program_words () =
+  let module Encoding = Libtmux_unix__Command_encoding in
+  let words program args =
+    snd (Encoding.spawn (Spawn.make (Exec { program; args })))
+  in
+  Alcotest.(check (list string))
+    "arguments" [ "/bin/cat"; "-u" ]
+    (words "/bin/cat" [ "-u" ]);
+  Alcotest.(check (list string))
+    "alone"
+    [ "/usr/bin/env"; "--"; "/bin/cat" ]
+    (words "/bin/cat" []);
+  Alcotest.(check bool)
+    "env would take this name for a variable" false
+    (List.mem "/usr/bin/env" (words "/bin/NAME=value" []))
+
 (* The gate reads the daemon's release before anything else, so an
    unsupported one never reaches tmux. *)
 let program_gate () =
@@ -506,6 +524,7 @@ let () =
           Alcotest.test_case "coalesced observation invalidation" `Quick
             coalesced_observation;
           Alcotest.test_case "program exit fields" `Quick program_exit_fields;
+          Alcotest.test_case "program words" `Quick program_words;
           Alcotest.test_case "program release gate precedes tmux" `Quick
             program_gate;
         ] );

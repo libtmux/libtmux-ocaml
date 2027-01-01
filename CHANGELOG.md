@@ -14,6 +14,10 @@
 - Breaking: `Error.t` gains `Respawned`, which the program calls return for a
   pane another client respawned. An exhaustive match on `Error.t` needs a case
   for it. (#24)
+- `Exec` with a program and no arguments starts it through `/usr/bin/env`, or
+  through `/bin/sh` when its name contains `=`, in every call that takes a
+  `Spawn.t`. Where `/bin/sh` is bash, the shell could write a locale warning on
+  the program's screen. (#24)
 - Add the root `capabilities.json` manifest with the `program-argv` and
   `program-owned` entries, both from tmux 3.7. `dune runtest` generates it
   from the registry the program calls check and fails when the file differs;

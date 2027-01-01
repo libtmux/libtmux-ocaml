@@ -26,6 +26,7 @@ EXPECTED = [
     "literal arguments: exited 7",
     "final screen: stdout λ | stderr",
     "program alone: exited 7",
+    "program alone, named like a variable: exited 0",
     "missing executable: exited 1",
     "missing executable alone: exited 127",
     "stopped while running: signal 15",

@@ -674,8 +674,8 @@ module Program : sig
 
       tmux does not report a program it could not execute, so a missing
       executable is not an error here: {!wait} returns [Exited 1] when arguments
-      were given and, for a program alone, the shell's status for a failed
-      [exec], 127 when the program is missing.
+      were given and, for a program alone, [Exited 127] when it is missing and
+      [Exited 126] when it may not be executed.
 
       The pane is created first and told to keep its exit, and only then is the
       program started in it, so a program that exits at once is still observed.

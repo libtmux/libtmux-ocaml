@@ -197,9 +197,13 @@ let spawn (value : Spawn.t) =
               bounded (count + 1) rest
         in
         bounded 0 args;
-        if args = [] then
+        (* tmux hands a single argument to a shell. env(1) prints nothing of its
+           own, where a shell can: bash warns of a locale it lacks. A name with
+           [=] would be a variable to env. *)
+        if args <> [] then program :: args
+        else if String.contains program '=' then
           [ "/bin/sh"; "-c"; "exec \"$@\""; "libtmux-exec"; program ]
-        else program :: args
+        else [ "/usr/bin/env"; "--"; program ]
   in
   (cwd @ environment [] 0 0 value.environment, arguments)
 
