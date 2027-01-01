@@ -144,6 +144,17 @@ let signal t ~kill =
       | Unix.Unix_error (Unix.EPERM, _, _) ->
           fail (Error.Unsupported "signalling a program of another user"))
 
+(* The last a caller can ask of a program: kill it if it still runs, because it
+   can outlive its terminal, and remove its pane. *)
+let dispose backend t =
+  backend.shield (fun () ->
+      Cleanup.run
+        [
+          (fun () -> signal t ~kill:true);
+          (fun () -> remove backend t);
+          (fun () -> let_go backend t);
+        ])
+
 let start backend ?cwd ?environment ~session ~program args =
   List.iter
     (fun capability ->
@@ -198,16 +209,7 @@ let start backend ?cwd ?environment ~session ~program args =
   | exception exn ->
       let bt = Printexc.get_raw_backtrace () in
       Cleanup.protect
-        ~finally:(fun () ->
-          backend.shield (fun () ->
-              (* The caller gets no handle, so end a program that would
-                 outlive its terminal. *)
-              Cleanup.run
-                [
-                  (fun () -> signal t ~kill:true);
-                  (fun () -> remove backend t);
-                  (fun () -> let_go backend t);
-                ]))
+        ~finally:(fun () -> dispose backend t)
         (fun () -> Printexc.raise_with_backtrace exn bt)
 
 let remaining ~deadline =
@@ -320,7 +322,7 @@ let terminate backend t ~grace =
 let stop backend ~grace t =
   positive "program stop grace" grace;
   Cleanup.protect
-    ~finally:(fun () -> backend.shield (fun () -> remove backend t))
+    ~finally:(fun () -> dispose backend t)
     (fun () -> terminate backend t ~grace)
 
 let with_ backend ?cwd ?environment ~grace ~session ~program args f =
@@ -328,12 +330,12 @@ let with_ backend ?cwd ?environment ~grace ~session ~program args f =
   let t = start backend ?cwd ?environment ~session ~program args in
   Cleanup.protect
     ~finally:(fun () ->
-      backend.shield (fun () ->
-          Cleanup.run
-            [
-              (fun () ->
-                if not t.removed then
-                  ignore (terminate backend t ~grace : Program.exit));
-              (fun () -> remove backend t);
-            ]))
+      Cleanup.run
+        [
+          (fun () ->
+            if not t.removed then
+              backend.shield (fun () ->
+                  ignore (terminate backend t ~grace : Program.exit)));
+          (fun () -> dispose backend t);
+        ])
     (fun () -> f t)

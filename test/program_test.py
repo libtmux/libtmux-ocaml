@@ -64,6 +64,7 @@ HOOKED = ["beside a slow hook: exited 7, stopped: exited 7"] * 10
 INTERRUPTED = [
     "start cancelled before the program: nothing is left",
     "start cancelled after it: the program is gone",
+    "stop cancelled during the grace: the program is gone",
 ]
 CREATED = {"after-new-window": "wait-for -S created"}
 # Another client starts a process in the program's pane.
@@ -304,7 +305,7 @@ for binary in test_tmux_binaries():
                         + shared(fixture, backend, "respawned", respawned(hides_closed))
                         + shared(fixture, backend, "hooked", HOOKED, hooks=SLOW_HOOK)
                         # Both backends wait and stop through one runner, and
-                        # only Eio can cancel a start.
+                        # only Eio can cancel a start or a stop.
                         + (
                             shared(fixture, backend, "raced", RACED)
                             if backend == "unix"

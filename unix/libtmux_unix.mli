@@ -1036,9 +1036,10 @@ module Program : sig
       program is ended if it outlived its terminal, and the result is
       {!Libtmux.Error.Respawned}, also when {!wait} knows the program's exit.
       The pane is checked just before it is removed, so a respawn between those
-      two commands goes with it. The pane is removed even when the exit could
-      not be read, and that failure is the result. A stopped program returns its
-      known exit again; when removal itself failed, call {!stop} again. *)
+      two commands goes with it. The program is killed if it still runs, and the
+      pane removed, even when the exit could not be read, and that failure is
+      the result. A stopped program returns its known exit again; when removal
+      itself failed, call {!stop} again. *)
 
   val with_ :
     ?cwd:string ->

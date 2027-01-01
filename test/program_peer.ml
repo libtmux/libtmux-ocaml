@@ -545,8 +545,8 @@ let hooked backend =
   done
 
 (* An Eio caller that goes away while tmux creates the window or starts the
-   program, whose replies the stand-in for tmux holds back. The program ignores
-   the hangup. *)
+   program, whose replies the stand-in for tmux holds back, and during a stop's
+   grace. The program ignores the hangup and TERM. *)
 let interrupted ~socket ~root client =
   let session = first_session (fun () -> E.Client.capture client) in
   let tmux = Sys.getenv "LIBTMUX_STANDIN_TMUX" in
@@ -568,8 +568,9 @@ let interrupted ~socket ~root client =
   let arguments =
     [
       "-c";
-      "trap '' HUP; echo $$ >\"$3\"; \"$1\" -S \"$2\" wait-for -S running; \
-       n=0; while [ $n -lt 500 ]; do sleep 0.01; n=$((n + 1)); done";
+      "trap '' HUP; trap '\"$1\" -S \"$2\" wait-for -S asked' TERM; echo $$ \
+       >\"$3\"; \"$1\" -S \"$2\" wait-for -S running; n=0; while [ $n -lt 500 \
+       ]; do sleep 0.01; n=$((n + 1)); done";
       "sh";
       tmux;
       socket;
@@ -607,7 +608,18 @@ let interrupted ~socket ~root client =
   print_endline "start cancelled before the program: nothing is left";
   cancel_start ~on:"running";
   ended ();
-  print_endline "start cancelled after it: the program is gone"
+  print_endline "start cancelled after it: the program is gone";
+  let program = get (start ()) in
+  wait_for "running";
+  Eio.Fiber.first
+    (fun () ->
+      match E.Program.stop ~grace:30. program with
+      | Ok _ | Error _ -> failwith "stop ignored cancellation")
+    (fun () -> wait_for "asked");
+  removed ();
+  ended ();
+  assert (E.Program.stop program = Error Error.Closed);
+  print_endline "stop cancelled during the grace: the program is gone"
 
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
