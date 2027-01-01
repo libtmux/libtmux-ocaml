@@ -654,11 +654,11 @@ end
     that process's exit or screen, signal it or remove its pane. They know it by
     the process ID and the start command the pane reports, and tmux 3.8 reports
     no process ID once the pane's terminal is closed. There, a process that has
-    ended is taken for the program when it was started with the program's own
-    command, as [respawn-pane] without a command does, or when that command is
-    over 16 KiB. A pane that [respawn-pane -E] emptied is taken for the
-    program's too. The exit is then the hangup that ended the program, but the
-    screen can show another client's text.
+    ended or closed its terminal is taken for the program when it was started
+    with the program's own command, as [respawn-pane] without a command does, or
+    when that command is over 16 KiB. A pane that [respawn-pane -E] emptied is
+    taken for the program's too. The exit is then the hangup that ended the
+    program, but the screen can show another client's text.
 
     Cancelling {!Program.start}, {!Program.stop} or {!Program.with_} ends the
     program and removes its pane before the cancellation is raised. The client
@@ -686,7 +686,9 @@ module Program : sig
   (** Start [program] with these arguments in a new detached window of
       [session]. tmux executes the program itself and no shell reads its name or
       an argument: a space, a [$], an empty argument and a trailing [;] arrive
-      unchanged. [cwd], [environment] and a program with no arguments follow
+      unchanged. A name without a slash is looked up in [PATH]: that of
+      [environment] if it sets one, else the session's or the daemon's. [cwd],
+      [environment] and a program with no arguments follow
       {!Libtmux.Spawn.make}.
 
       tmux does not report a program it could not execute, so a missing

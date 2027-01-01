@@ -95,10 +95,12 @@ The [recovery example](recovery.md) keeps its report outside connection lifetime
 
 `Program.start` in either backend runs an executable with literal arguments in a
 new detached window of a session you choose. tmux executes the program itself:
-no shell reads its name or an argument. The pane is told to keep its exit before
-the program starts, so a program that exits at once is still observed. A program
-needs tmux 3.7 or newer: on an older daemon `Program.start` and `Program.with_`
-return `Error.Unsupported_version` and create nothing.
+no shell reads its name or an argument. A name without a slash is looked up in
+the `PATH` of `environment`, else of the session or the daemon. The pane is told
+to keep its exit before the program starts, so a program that exits at once is
+still observed. A program needs tmux 3.7 or newer: on an older daemon
+`Program.start` and `Program.with_` return `Error.Unsupported_version` and
+create nothing.
 
 A start that fails after tmux created the window removes the window. A failure
 that closes the client cannot, such as the unknown outcome of a failing hook of
@@ -147,8 +149,8 @@ Another client can respawn the program's pane. The pane then belongs to the
 process that client started: `wait`, `screen`, `stop` and `with_` return
 `Error.Respawned`, and leave that process and its pane alone. `stop` and
 `with_` still end a program that outlived its terminal. An exit `wait` has
-returned stays known. tmux 3.8 hides some respawns whose process has ended;
-[Compatibility](compatibility.md) lists them.
+returned stays known. tmux 3.8 hides some respawns once the new process has
+ended or closed its terminal; [Compatibility](compatibility.md) lists them.
 
 The [program example](../examples/native_program.ml) starts a shell with one
 literal argument, waits until its output is on the screen, lets it exit and

@@ -171,8 +171,11 @@ which leaves the start command. On 3.8 these therefore read as the program:
 - A process that has ended and was started with the program's own command, as
   `respawn-pane` without a command does. Its exit and screen are reported, and
   `stop` removes the pane.
-- A process that has ended, started with any command, when the program's own is
-  over 16 KiB. tmux can take a second to print a command near the size limit,
+- A process started with that command that runs on but has closed its terminal.
+  `wait` and `stop` return `Error.Deadline_exceeded`, and `stop` removes the
+  pane. The process is not signalled and runs on.
+- Either process, started with any command, when the program's own is over
+  16 KiB. tmux can take a second to print a command near the size limit,
   so a long one is not compared.
 - A pane that `respawn-pane -E` emptied. Emptying hangs up a running program,
   and that is the exit reported, but the screen can show another client's text.

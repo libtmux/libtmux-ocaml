@@ -912,8 +912,11 @@ module Spawn : sig
       requests the daemon's configured shell. [cwd] must be absolute. Validation
       occurs at admission. With no arguments, [Exec] starts the program through
       [/usr/bin/env], or [/bin/sh] when its name contains [=], because tmux
-      treats a single argument as shell code. [Default] follows tmux defaults on
-      creation and reuses the previous command on respawn. *)
+      treats a single argument as shell code. Where that [/bin/sh] is bash, it
+      can write to the screen first, such as a locale warning. tmux looks a name
+      without a slash up in the new pane's [PATH], which [environment] can set.
+      [Default] follows tmux defaults on creation and reuses the previous
+      command on respawn. *)
 
   val default : t
 end
