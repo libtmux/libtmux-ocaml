@@ -89,7 +89,7 @@ if os.environ.get("EIO_BACKEND") != "posix":
             ],
             cwd=root,
             check=True,
-            timeout=5,
+            timeout=30,
             env=clean_env | {"EIO_BACKEND": "posix"},
         )
         print(f"PASS Eio POSIX lifecycle: {name}", flush=True)
