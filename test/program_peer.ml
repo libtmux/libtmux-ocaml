@@ -608,6 +608,49 @@ let raced ~binary ~socket =
   | exception Io.Failure (Error.Respawned _) ->
       print_endline "a pane without a terminal: respawned");
   report "that stop as well" (Runner.stop backend ~grace:1. program);
+  (* A child of the program can hold the terminal open for longer than a caller
+     has, and the pane can go while a wait for the terminal still runs. *)
+  let holding ~goes =
+    let ended = ref false and gone = ref false in
+    let holding : type a. a Engine.request -> (a, Error.t) result =
+     fun request ->
+      match request with
+      | Program _ when !gone ->
+          Error (Error.No_such_entity { kind = "pane"; id = "%0" })
+      | Program _ ->
+          Result.map
+            (fun (report : Libtmux_unix__Command_encoding.program_report) ->
+              match report.state with
+              | Running _ -> report
+              | Ended state ->
+                  ended := true;
+                  { report with state = Ended { state with closed = false } })
+            (ask request)
+      | Command _ -> ask request
+    in
+    {
+      backend with
+      Runner.run = (fun _ request -> holding request);
+      pause =
+        (fun step ~read ~seconds ->
+          (* The wait for the terminal watches no descriptor. *)
+          if !ended && read = [] then gone := goes;
+          pause step ~read ~seconds);
+    }
+  in
+  List.iter
+    (fun (goes, label) ->
+      let program =
+        Runner.start backend ~session ~program:"/bin/sh" [ "-c"; "exit 7" ]
+      in
+      let before = Unix.gettimeofday () in
+      let exit = Runner.wait (holding ~goes) ~timeout:5. program in
+      assert (Unix.gettimeofday () -. before < 2.5);
+      ignore (Runner.stop backend ~grace:1. program);
+      report label exit)
+    [
+      (false, "a terminal that stays open"); (true, "a pane that goes meanwhile");
+    ];
   (* tmux takes too long to print a start command near the size limit, so a
      long one is not asked for. *)
   let asked = ref [] in

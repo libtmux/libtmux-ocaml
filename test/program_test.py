@@ -63,6 +63,8 @@ RACED = [
     "start cancelled past a cut reply: the program is gone",
     "a pane without a terminal: respawned",
     "that stop as well: signal 15",
+    "a terminal that stays open: exited 7",
+    "a pane that goes meanwhile: exited 7",
     "16000 bytes, start command compared: exited 0",
     "17000 bytes, start command not compared: exited 0",
 ]
