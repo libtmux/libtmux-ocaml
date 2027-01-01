@@ -447,6 +447,7 @@ let raced ~binary ~socket =
     Runner.
       {
         run = ask;
+        check = ignore;
         pause;
         shield = (fun f -> f ());
         hold = Connection.hold connection;
@@ -543,6 +544,71 @@ let hooked backend =
     print_endline ("beside a slow hook: " ^ waited ^ ", stopped: " ^ stopped)
   done
 
+(* An Eio caller that goes away while tmux creates the window or starts the
+   program, whose replies the stand-in for tmux holds back. The program ignores
+   the hangup. *)
+let interrupted ~socket ~root client =
+  let session = first_session (fun () -> E.Client.capture client) in
+  let tmux = Sys.getenv "LIBTMUX_STANDIN_TMUX" in
+  (* Apart from the client, which takes nothing else up during a held reply. *)
+  let wait_for channel =
+    Eio_unix.run_in_systhread (fun () ->
+        let waiter =
+          Unix.create_process tmux
+            [| "tmux"; "-S"; socket; "wait-for"; channel |]
+            Unix.stdin Unix.stdout Unix.stderr
+        in
+        let rec reap () =
+          try ignore (Unix.waitpid [] waiter)
+          with Unix.Unix_error (Unix.EINTR, _, _) -> reap ()
+        in
+        reap ())
+  in
+  let own = Filename.concat root "own" in
+  let arguments =
+    [
+      "-c";
+      "trap '' HUP; echo $$ >\"$3\"; \"$1\" -S \"$2\" wait-for -S running; \
+       n=0; while [ $n -lt 500 ]; do sleep 0.01; n=$((n + 1)); done";
+      "sh";
+      tmux;
+      socket;
+      own;
+    ]
+  in
+  let start () = E.Program.start client ~session ~program:"/bin/sh" arguments in
+  let removed () =
+    assert (Iarray.length (Snapshot.panes (get (E.Client.capture client))) = 1)
+  in
+  let ended () =
+    let pid = In_channel.with_open_text own In_channel.input_all in
+    gone (int_of_string (String.trim pid))
+  in
+  let cancel_start ~on =
+    let cancelled, cancel = Eio.Promise.create () in
+    Eio.Fiber.both
+      (fun () ->
+        Eio.Fiber.first
+          (fun () ->
+            match start () with
+            | Ok _ -> failwith "start ignored cancellation"
+            | Error error -> failwith (Format.asprintf "%a" Error.pp error))
+          (fun () ->
+            wait_for on;
+            Eio.Promise.resolve cancel ()))
+      (fun () ->
+        Eio.Promise.await cancelled;
+        Eio_unix.sleep 0.1;
+        close_out (open_out (Filename.concat root on)));
+    removed ()
+  in
+  cancel_start ~on:"created";
+  assert (not (Sys.file_exists own));
+  print_endline "start cancelled before the program: nothing is left";
+  cancel_start ~on:"running";
+  ended ();
+  print_endline "start cancelled after it: the program is gone"
+
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
   let endpoint = Endpoint.socket_path socket in
@@ -591,6 +657,8 @@ let () =
               E.Program.with_ client ~session ~program args f)
             ~state:(E.Client.program_state client))
   | "unix", "raced" -> raced ~binary ~socket
+  | "eio", "interrupted" ->
+      eio ~timeout:5. ~binary endpoint (interrupted ~socket ~root)
   | "unix", _ ->
       unix ~binary endpoint (fun client ->
           exercise

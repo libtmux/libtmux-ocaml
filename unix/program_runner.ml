@@ -4,6 +4,8 @@ module Capabilities = Libtmux__Capabilities
 
 type backend = {
   run : 'a. 'a Engine.request -> ('a, Error.t) result;
+  (* Raise if the caller is being cancelled. *)
+  check : unit -> unit;
   (* Return once a descriptor is readable or the time has passed. *)
   pause : read:Unix.file_descr list -> seconds:float -> unit;
   (* Keep bounded cleanup running when the caller is being cancelled. *)
@@ -168,8 +170,13 @@ let start backend ?cwd ?environment ~session ~program args =
   let seconds =
     Float.to_int (Float.min 86_400. (Float.ceil (8. *. backend.timeout)))
   in
+  (* A caller cancelled during the shielded steps still learns what to remove
+     and which process to end. *)
   let created =
-    run backend (Operations.create_window ~spawn:(placeholder ~seconds) session)
+    backend.check ();
+    backend.shield (fun () ->
+        run backend
+          (Operations.create_window ~spawn:(placeholder ~seconds) session))
   in
   let t =
     { created; identity = None; process = None; exit = None; removed = false }
@@ -177,12 +184,15 @@ let start backend ?cwd ?environment ~session ~program args =
   let scope = Options.Pane created.pane in
   let set name value = run backend (Operations.set_option scope ~name value) in
   match
+    backend.check ();
     (* The default format draws a status line over the program's screen. *)
     set "remain-on-exit-format" (Options.Text "");
     (* From here the placeholder's end no longer closes the window. *)
     set "remain-on-exit" (Options.Choice "on");
-    launch backend t ~start_command
-      (Operations.respawn_pane ~kill_running:true created.pane spawn)
+    backend.shield (fun () ->
+        launch backend t ~start_command
+          (Operations.respawn_pane ~kill_running:true created.pane spawn));
+    backend.check ()
   with
   | () -> t
   | exception exn ->

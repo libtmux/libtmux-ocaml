@@ -702,7 +702,11 @@ module Program : sig
       - After that and before the program starts, the window stays with a dead
         pane.
       - Once the program has started it runs on, and its pane stays after it
-        ends. *)
+        ends.
+
+      A cancelled call waits for tmux to answer the command in progress, for at
+      most the client's [timeout]. It then kills the program if tmux has started
+      it, and removes the window, before the cancellation is raised. *)
 
   val pane : t -> Libtmux.Pane.target
   (** The program's pane, without I/O. It stays valid until {!stop}. *)

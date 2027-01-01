@@ -11,7 +11,10 @@
      file that first receives this process's ID, which the real tmux keeps.
      [LIBTMUX_STANDIN_VERSION] makes a control client report that release: the
      stand-in stays between the caller and the real tmux and rewrites the
-     version in each [PID|VERSION=] identity reply. *)
+     version in each [PID|VERSION=] identity reply. [LIBTMUX_STANDIN_HOLD]
+     names a directory: the stand-in holds back a reply that names a new pane
+     until the file [created] is there, and one that reports a running program
+     until the file [running] is. *)
 
 let append path line =
   let channel =
@@ -32,7 +35,21 @@ let identity_as version line =
       pid ^ "|" ^ version ^ "="
   | _ -> line
 
-let report_version version real arguments =
+let hold_back directory line =
+  let until name =
+    while not (Sys.file_exists (Filename.concat directory name)) do
+      Unix.sleepf 0.01
+    done
+  in
+  match String.split_on_char '|' line with
+  | [ _; window; pane; _; _ ]
+    when String.starts_with ~prefix:"@" window
+         && String.starts_with ~prefix:"\\%" pane ->
+      until "created"
+  | "0" :: "" :: "" :: _ -> until "running"
+  | _ -> ()
+
+let relay ~version ~hold real arguments =
   let reader, writer = Unix.pipe ~cloexec:true () in
   let child =
     Unix.create_process real (Array.of_list arguments) Unix.stdin writer
@@ -42,7 +59,11 @@ let report_version version real arguments =
   let replies = Unix.in_channel_of_descr reader in
   (try
      while true do
-       print_endline (identity_as version (input_line replies))
+       let line = input_line replies in
+       Option.iter (fun directory -> hold_back directory line) hold;
+       print_endline
+         (Option.fold version ~none:line ~some:(fun version ->
+              identity_as version line))
      done
    with End_of_file -> ());
   match Unix.waitpid [] child with
@@ -65,9 +86,10 @@ let () =
         | None -> []
       in
       let arguments = (real :: config) @ arguments in
-      Option.iter
-        (fun version -> report_version version real arguments)
-        (Sys.getenv_opt "LIBTMUX_STANDIN_VERSION");
+      let version = Sys.getenv_opt "LIBTMUX_STANDIN_VERSION"
+      and hold = Sys.getenv_opt "LIBTMUX_STANDIN_HOLD" in
+      if version <> None || hold <> None then
+        relay ~version ~hold real arguments;
       Unix.execv real (Array.of_list arguments)
   | None, None ->
       prerr_endline "tmux_standin: set LIBTMUX_STANDIN_REPLY or _TMUX";

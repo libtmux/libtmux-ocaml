@@ -420,6 +420,7 @@ module Program = struct
     Runner.
       {
         run = (fun request -> Client.run_request client request);
+        check = Eio.Fiber.check;
         pause;
         shield = Eio.Cancel.protect;
         hold = C.hold connection;

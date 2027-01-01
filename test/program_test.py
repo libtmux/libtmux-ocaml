@@ -60,6 +60,12 @@ RACED = [
 # A hook that blocks the queue tmux runs event hooks in.
 SLOW_HOOK = {"window-linked": "run-shell 'sleep 0.05'"}
 HOOKED = ["beside a slow hook: exited 7, stopped: exited 7"] * 10
+# Callers of the Eio client that go away.
+INTERRUPTED = [
+    "start cancelled before the program: nothing is left",
+    "start cancelled after it: the program is gone",
+]
+CREATED = {"after-new-window": "wait-for -S created"}
 # Another client starts a process in the program's pane.
 RESPAWNED = [
     "respawned, wait: respawned",
@@ -197,20 +203,25 @@ def shared(
     lines: list[str],
     *,
     hooks: dict[str, str] | None = None,
+    held: bool = False,
 ) -> list[str]:
     """Run one mode of the peer in which somebody else reaches the program too."""
     for name, command in (hooks or {}).items():
         fixture.command("set-hook", "-g", name, command)
+    environment = dict(fixture.environment)
+    if held:
+        environment["LIBTMUX_STANDIN_TMUX"] = fixture.binary
+        environment["LIBTMUX_STANDIN_HOLD"] = fixture.directory.name
     result = subprocess.run(
         [
             str(peer),
-            fixture.binary,
+            str(standin) if held else fixture.binary,
             str(fixture.socket),
             backend,
             mode,
             fixture.directory.name,
         ],
-        env=fixture.environment,
+        env=environment,
         capture_output=True,
         timeout=10,
         check=False,
@@ -292,11 +303,19 @@ for binary in test_tmux_binaries():
                         EXPECTED
                         + shared(fixture, backend, "respawned", respawned(hides_closed))
                         + shared(fixture, backend, "hooked", HOOKED, hooks=SLOW_HOOK)
-                        # Both backends wait and stop through one runner.
+                        # Both backends wait and stop through one runner, and
+                        # only Eio can cancel a start.
                         + (
                             shared(fixture, backend, "raced", RACED)
                             if backend == "unix"
-                            else []
+                            else shared(
+                                fixture,
+                                backend,
+                                "interrupted",
+                                INTERRUPTED,
+                                hooks=CREATED,
+                                held=True,
+                            )
                         )
                         # The same daemon, reported as the newest release refused.
                         + refused(

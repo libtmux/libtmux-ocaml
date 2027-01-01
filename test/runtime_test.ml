@@ -455,6 +455,7 @@ let program_gate () =
           (fun _ ->
             incr commands;
             Error Error.Closed);
+        check = ignore;
         pause = (fun ~read:_ ~seconds:_ -> ());
         shield = (fun f -> f ());
         hold = (fun fd -> { descriptor = Some fd });

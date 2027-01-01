@@ -160,6 +160,7 @@ module Program = struct
     Program_runner.
       {
         run = (fun request -> Client.run_request ?cancel client request);
+        check = cancelled;
         pause;
         shield = (fun f -> f ());
         hold = Connection.hold connection;
