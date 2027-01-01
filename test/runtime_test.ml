@@ -469,13 +469,13 @@ let program_gate () =
   let backend version =
     Runner.
       {
+        step = Reading;
         run =
-          (fun _ ->
+          (fun _ _ ->
             incr commands;
             Error Error.Closed);
         check = ignore;
-        pause = (fun ~read:_ ~seconds:_ -> ());
-        shield = (fun f -> f ());
+        pause = (fun _ ~read:_ ~seconds:_ -> ());
         hold = (fun fd -> { descriptor = Some fd });
         let_go = (fun held -> Option.iter Unix.close held.descriptor);
         version;

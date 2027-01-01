@@ -341,33 +341,37 @@ module Client = struct
         in
         of_connection ~sw ~mono_clock connection)
 
-  let submit_request t request =
+  let submit_request ?slot t request =
     protect (fun () ->
         check_admission t;
-        let inner = Engine.submit t.engine request in
+        let inner = Engine.submit ?slot t.engine request in
         Operation.{ inner; changed = t.changed })
 
   let submit t command = submit_request t (Command command)
 
-  let await op =
-    try
-      protect (fun () ->
-          C.owner op.Operation.inner.client.connection;
-          let rec wait () =
-            Eio.Fiber.check ();
-            match Engine.result op.Operation.inner with
-            | Some result -> Io.get result
-            | None ->
-                Eio.Condition.await_no_mutex op.changed;
-                wait ()
-          in
-          wait ())
-    with Eio.Cancel.Cancelled _ as exn ->
-      Engine.cancel op.inner;
-      raise exn
+  (* [persist] says what becomes of the command when the waiter is cancelled, and
+     whether its result is still waited for. *)
+  let await_or ~persist op =
+    let rec wait () =
+      Eio.Fiber.check ();
+      match Engine.result op.Operation.inner with
+      | Some result -> Io.get result
+      | None ->
+          Eio.Condition.await_no_mutex op.changed;
+          wait ()
+    in
+    protect (fun () ->
+        C.owner op.inner.client.connection;
+        try wait ()
+        with Eio.Cancel.Cancelled _ as exn ->
+          if persist op.inner then Eio.Cancel.protect wait else raise exn)
 
-  let run_request t request = Result.bind (submit_request t request) await
-  let run t command = run_request t (Command command)
+  let await op =
+    await_or op ~persist:(fun op ->
+        Engine.cancel op;
+        false)
+
+  let run t command = Result.bind (submit t command) await
 
   let subscribe ?session ?capacity_bytes ?capacity_events t pane =
     protect (fun () ->
@@ -408,21 +412,40 @@ module Program = struct
 
   let backend (client : Client.t) =
     let connection = client.engine.connection in
-    let pause ~read ~seconds =
-      Eio.Fiber.first
-        (fun () -> client.sleep seconds)
-        (fun () ->
-          Eio.Fiber.any
-            (List.map
-               (fun fd () -> Eio_unix.await_readable fd)
-               (connection.pidfd :: read)))
+    let pause step ~read ~seconds =
+      let pause () =
+        Eio.Fiber.first
+          (fun () -> client.sleep seconds)
+          (fun () ->
+            Eio.Fiber.any
+              (List.map
+                 (fun fd () -> Eio_unix.await_readable fd)
+                 (connection.pidfd :: read)))
+      in
+      match step with
+      | Runner.Removing -> Eio.Cancel.protect pause
+      | Reading | Starting | Stopping -> pause ()
+    in
+    let perform step request =
+      Result.bind
+        (Client.submit_request ~slot:(Runner.takes_slot step) client request)
+        (match step with
+        | Runner.Reading | Stopping -> Client.await
+        | Starting ->
+            Client.await_or ~persist:(fun op ->
+                Engine.cancel op;
+                match Engine.inspect op with Not_started -> false | _ -> true)
+        | Removing ->
+            Client.await_or ~persist:(fun op ->
+                Engine.hasten op;
+                true))
     in
     Runner.
       {
-        run = (fun request -> Client.run_request client request);
+        step = Reading;
+        run = perform;
         check = Eio.Fiber.check;
         pause;
-        shield = Eio.Cancel.protect;
         hold = C.hold connection;
         let_go = C.let_go connection;
         version = connection.version;

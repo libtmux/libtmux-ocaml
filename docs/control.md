@@ -92,13 +92,12 @@ The [recovery example](recovery.md) keeps its report outside connection lifetime
 
 ## Run a program to its exit
 
-`Program.start` in either backend runs an executable with literal arguments in
-a new detached window of a session you choose. tmux executes the program
-itself: no shell reads its name or an argument. The pane is told to keep its
-exit before the program starts, so a program that exits at once is still
-observed. A program needs tmux 3.7 or newer: on an older daemon
-`Program.start` and `Program.with_` return `Error.Unsupported_version` and
-create nothing.
+`Program.start` in either backend runs an executable with literal arguments in a
+new detached window of a session you choose. tmux executes the program itself:
+no shell reads its name or an argument. The pane is told to keep its exit before
+the program starts, so a program that exits at once is still observed. A program
+needs tmux 3.7 or newer: on an older daemon `Program.start` and `Program.with_`
+return `Error.Unsupported_version` and create nothing.
 
 A start that fails after tmux created the window removes the window. A failure
 that closes the client cannot, such as the unknown outcome of a failing hook of
@@ -132,6 +131,12 @@ Connect with a longer `timeout` before you start such a program.
   program ended and removes its pane. The session and its other windows stay.
 - `Program.with_` starts a program, runs a function on it and stops it on
   every exit of that function.
+
+Cancelling the fiber of an Eio `start`, `stop` or `with_` ends the program and
+removes its pane before the cancellation is raised. A start whose window tmux
+was not yet asked for only ends. The cleanup needs no free command slot and
+goes ahead of the client's queue, in at most four exchanges, each bounded by
+the exchange timeout; `with_` gives the program its grace period first.
 
 Another client can respawn the program's pane. The pane then belongs to the
 process that client started: `wait`, `screen`, `stop` and `with_` return

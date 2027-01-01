@@ -42,6 +42,8 @@ EXPECTED = [
     "stopped beside it: exited 7",
     "removed by another caller: no exit, nothing left to remove",
     "scope: pane removed on return and on exception",
+    "stopped behind a full queue: signal 15",
+    "scope that leaves a full queue: pane removed",
     "stopped after cancelled wait: signal 15",
     "cancellation: program kept, scope removed",
     "NUL in an argument: invalid input",
@@ -58,6 +60,7 @@ RACED = [
     "that stop: signal 15",
     "read past cut replies: exited 7",
     "that stop too: exited 7",
+    "start cancelled past a cut reply: the program is gone",
     "a pane without a terminal: respawned",
     "that stop as well: signal 15",
     "16000 bytes, start command compared: exited 0",
@@ -76,9 +79,24 @@ HOOKED = ["beside a slow hook: exited 7, stopped: exited 7"] * 10
 INTERRUPTED = [
     "start cancelled before the program: nothing is left",
     "start cancelled after it: the program is gone",
+    "scope cancelled: the program is gone",
+    "scope cancelled: the program handled TERM",
     "stop cancelled during the grace: the program is gone",
 ]
 CREATED = {"after-new-window": "wait-for -S created"}
+# Callers that go away while slow commands of others are queued ahead of them.
+SLOW_COMMAND = {"after-set-option": "run-shell 'sleep 0.05'"}
+QUEUED = [
+    "cancelled start returns: before the queue is empty",
+    "windows it created: 0",
+    "cancelled stop returns: before the queue is empty",
+    "its pane is removed",
+]
+# More scopes than a client admits commands, all ending together.
+CROWD = [
+    "panes left by 100 scopes that returned together: 0",
+    "panes left by 100 scopes cancelled together: 0",
+]
 # Another client starts a process in the program's pane.
 RESPAWNED = [
     "respawned, wait: respawned",
@@ -224,6 +242,7 @@ def shared(
     *,
     hooks: dict[str, str] | None = None,
     held: bool = False,
+    timeout: float = 10,
 ) -> list[str]:
     """Run one mode of the peer in which somebody else reaches the program too."""
     for name, command in (hooks or {}).items():
@@ -243,7 +262,7 @@ def shared(
         ],
         env=environment,
         capture_output=True,
-        timeout=10,
+        timeout=timeout,
         check=False,
     )
     assert result.stdout.decode().splitlines() == lines, (result.stdout, result.stderr)
@@ -342,6 +361,10 @@ for binary in test_tmux_binaries():
                                 hooks=CREATED,
                                 held=True,
                             )
+                            + shared(
+                                fixture, backend, "queued", QUEUED, hooks=SLOW_COMMAND
+                            )
+                            + shared(fixture, backend, "crowd", CROWD, timeout=60)
                         )
                         # The same daemon, reported as the newest release refused.
                         + refused(

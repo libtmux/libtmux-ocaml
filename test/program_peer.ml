@@ -2,6 +2,7 @@ open Libtmux
 
 type 'p backend = {
   run : 'a. 'a Command.t -> ('a, Error.t) result;
+  submit : 'a. 'a Command.t -> (unit, Error.t) result;
   start :
     ?cwd:string ->
     ?environment:(string * string) list ->
@@ -46,6 +47,14 @@ let contains text part =
     && (String.sub text index length = part || at (index + 1))
   in
   at 0
+
+(* The number of a new window, which tmux never uses twice: two of them show
+   how many windows were made in between. *)
+let numbered (run : 'a. 'a Command.t -> ('a, Error.t) result) session =
+  let created = get (run (Operations.create_window session)) in
+  get (run (Operations.kill_pane created.pane));
+  let id = Window.Id.to_string (Window.Target.id created.window) in
+  int_of_string (String.sub id 1 (String.length id - 1))
 
 let exercise backend ~binary ~socket ~script ~root =
   let run command = get (backend.run command) in
@@ -194,6 +203,24 @@ let exercise backend ~binary ~socket ~script ~root =
   | Ok () | Error _ -> failwith "scope swallowed its exception");
   assert (gone (Option.get !owned));
   print_endline "scope: pane removed on return and on exception";
+  let fill () =
+    for _ = 1 to 64 do
+      get (backend.submit (Operations.signal "nobody"))
+    done;
+    assert (
+      match backend.submit (Operations.signal "nobody") with
+      | Error (Error.Capacity { limit = 64; _ }) -> true
+      | Ok () | Error _ -> false)
+  in
+  let program = start "/bin/cat" [] in
+  fill ();
+  report "stopped behind a full queue" (get (backend.stop program));
+  get
+    (backend.with_ ~session ~program:"/bin/cat" [] (fun program ->
+         owned := Some (backend.pane program);
+         fill ()));
+  assert (gone (Option.get !owned));
+  print_endline "scope that leaves a full queue: pane removed";
 
   let program = start "/bin/cat" [] in
   let scoped = backend.cancelled program ~session in
@@ -201,15 +228,7 @@ let exercise backend ~binary ~socket ~script ~root =
   assert (gone scoped);
   print_endline "cancellation: program kept, scope removed";
 
-  (* tmux numbers windows in order, so two programs around the refused starts
-     show whether one of those cost the session a window. *)
-  let numbered () =
-    let program = start "/bin/cat" [] in
-    ignore (get (backend.stop program));
-    let id = Window.Id.to_string (Window.Target.id (backend.window program)) in
-    int_of_string (String.sub id 1 (String.length id - 1))
-  in
-  let before = numbered () in
+  let before = numbered backend.run session in
   List.iter
     (fun (cwd, program) ->
       assert (
@@ -238,7 +257,7 @@ let exercise backend ~binary ~socket ~script ~root =
          replies takes the request over it. *)
       ("a request over the limit", [], [ String.make 1_048_300 'x' ]);
     ];
-  let created = numbered () - before - 1 in
+  let created = numbered backend.run session - before - 1 in
   print_endline ("refused starts: windows created: " ^ Int.to_string created);
   let final = capture () in
   assert (Iarray.length (Snapshot.panes final) = 1);
@@ -464,14 +483,14 @@ let raced ~binary ~socket =
    fun request ->
     Io.protect (fun () -> Engine.await_owned (Engine.submit engine request))
   in
-  let pause ~read ~seconds = ignore (Unix.select read [] [] seconds) in
+  let pause _ ~read ~seconds = ignore (Unix.select read [] [] seconds) in
   let backend =
     Runner.
       {
-        run = ask;
+        step = Reading;
+        run = (fun _ request -> ask request);
         check = ignore;
         pause;
-        shield = (fun f -> f ());
         hold = Connection.hold connection;
         let_go = Connection.let_go connection;
         version = connection.version;
@@ -487,10 +506,10 @@ let raced ~binary ~socket =
     {
       backend with
       Runner.pause =
-        (fun ~read ~seconds ->
+        (fun step ~read ~seconds ->
           if !stopped = None then
             stopped := Some (Runner.stop backend ~grace:1. program);
-          pause ~read ~seconds);
+          pause step ~read ~seconds);
     }
   in
   (match Runner.wait waiter ~timeout:5. program with
@@ -514,13 +533,54 @@ let raced ~binary ~socket =
         cut := false;
         ask request
   in
-  let cutting = { backend with Runner.run = cutting } in
+  let cutting =
+    { backend with Runner.run = (fun _ request -> cutting request) }
+  in
   let program =
     Runner.start cutting ~session ~program:"/bin/sh" [ "-c"; "exit 7" ]
   in
   report "read past cut replies" (Runner.wait cutting ~timeout:1. program);
   report "that stop too" (Runner.stop cutting ~grace:1. program);
   assert (!started = 1);
+  (* A caller cancelled as tmux cuts the reply of the respawn still learns which
+     process to end, and that it is the program. This one ignores the hangup. *)
+  let cancelled = ref false and reports = ref 0 and started = ref None in
+  let cancelling : type a.
+      Runner.step -> a Engine.request -> (a, Error.t) result =
+   fun step request ->
+    (match step with
+    | Removing -> ()
+    | Reading | Starting | Stopping -> if !cancelled then raise Exit);
+    let reply = ask request in
+    match (request, reply) with
+    | Program { after; _ }, Ok report ->
+        incr reports;
+        (match report.state with
+        | Running { pid = Some pid } -> started := Some pid
+        | Running _ | Ended _ -> ());
+        if after = None then reply
+        else (
+          cancelled := true;
+          Error (Error.Malformed_data "truncated metadata row"))
+    | _ -> reply
+  in
+  (match
+     Runner.start
+       {
+         backend with
+         run = cancelling;
+         check = (fun () -> if !cancelled then raise Exit);
+       }
+       ~session ~program:"/bin/sh"
+       [ "-c"; "trap '' HUP; exec sleep 60" ]
+   with
+  | _ -> failwith "start ignored cancellation"
+  | exception Exit -> ());
+  (* The cut report, the one after it, a second that proves the process, and the
+     one before the pane is removed. *)
+  assert (!reports = 4);
+  gone (Option.get !started);
+  print_endline "start cancelled past a cut reply: the program is gone";
   (* From 3.8a an emptied pane names no terminal. *)
   let without_terminal : type a. a Engine.request -> (a, Error.t) result =
    fun request ->
@@ -535,7 +595,7 @@ let raced ~binary ~socket =
   let program = Runner.start backend ~session ~program:"/bin/cat" [] in
   (match
      Runner.wait
-       { backend with Runner.run = without_terminal }
+       { backend with Runner.run = (fun _ request -> without_terminal request) }
        ~timeout:1. program
    with
   | _ -> failwith "the pane holds no program"
@@ -552,7 +612,9 @@ let raced ~binary ~socket =
     | Command _ -> ());
     ask request
   in
-  let asking = { backend with Runner.run = asking } in
+  let asking =
+    { backend with Runner.run = (fun _ request -> asking request) }
+  in
   List.iter
     (fun size ->
       asked := [];
@@ -636,16 +698,16 @@ let hooked backend =
 
 (* An Eio caller that goes away while tmux creates the window or starts the
    program, whose replies the stand-in for tmux holds back, and during a stop's
-   grace. The program ignores the hangup and TERM. *)
+   grace or in a scope. The program ignores the hangup and TERM. *)
 let interrupted ~socket ~root client =
   let session = first_session (fun () -> E.Client.capture client) in
   let tmux = Sys.getenv "LIBTMUX_STANDIN_TMUX" in
   (* Apart from the client, which takes nothing else up during a held reply. *)
-  let wait_for channel =
+  let tmux_wait arguments =
     Eio_unix.run_in_systhread (fun () ->
         let waiter =
           Unix.create_process tmux
-            [| "tmux"; "-S"; socket; "wait-for"; channel |]
+            (Array.append [| "tmux"; "-S"; socket; "wait-for" |] arguments)
             Unix.stdin Unix.stdout Unix.stderr
         in
         let rec reap () =
@@ -654,53 +716,86 @@ let interrupted ~socket ~root client =
         in
         reap ())
   in
+  let wait_for channel = tmux_wait [| channel |] in
+  (* A second signal nobody waits for takes the first back, so wait once for each
+     window and for each program. *)
+  let running () =
+    wait_for "created";
+    wait_for "running"
+  in
   let own = Filename.concat root "own" in
-  let arguments =
+  let arguments ~on_term =
     [
       "-c";
-      "trap '' HUP; trap '\"$1\" -S \"$2\" wait-for -S asked' TERM; echo $$ \
-       >\"$3\"; \"$1\" -S \"$2\" wait-for -S running; n=0; while [ $n -lt 500 \
-       ]; do sleep 0.01; n=$((n + 1)); done";
+      "trap '' HUP; trap '" ^ on_term
+      ^ "' TERM; echo $$ >\"$3\"; \"$1\" -S \"$2\" wait-for -S running; n=0; \
+         while [ $n -lt 250 ]; do sleep 0.02; n=$((n + 1)); done";
       "sh";
       tmux;
       socket;
       own;
     ]
   in
-  let start () = E.Program.start client ~session ~program:"/bin/sh" arguments in
+  let stubborn = arguments ~on_term:":" in
+  let start = E.Program.start client ~session ~program:"/bin/sh" in
   let removed () =
     assert (Iarray.length (Snapshot.panes (get (E.Client.capture client))) = 1)
   in
   let ended () =
     let pid = In_channel.with_open_text own In_channel.input_all in
-    gone (int_of_string (String.trim pid))
+    gone (int_of_string (String.trim pid));
+    Sys.remove own
   in
-  let cancel_start ~on =
+  let cancel_start ~on ~until =
+    let held = Filename.concat root on in
     let cancelled, cancel = Eio.Promise.create () in
     Eio.Fiber.both
       (fun () ->
         Eio.Fiber.first
           (fun () ->
-            match start () with
+            match start stubborn with
             | Ok _ -> failwith "start ignored cancellation"
             | Error error -> failwith (Format.asprintf "%a" Error.pp error))
           (fun () ->
-            wait_for on;
+            until ();
             Eio.Promise.resolve cancel ()))
       (fun () ->
         Eio.Promise.await cancelled;
         Eio_unix.sleep 0.1;
-        close_out (open_out (Filename.concat root on)));
+        close_out (open_out held));
     removed ()
   in
-  cancel_start ~on:"created";
+  let cancel_scope ?grace arguments =
+    let entered, enter = Eio.Promise.create () in
+    Eio.Fiber.first
+      (fun () ->
+        match
+          E.Program.with_ ?grace client ~session ~program:"/bin/sh" arguments
+            (fun _ ->
+              running ();
+              Eio.Promise.resolve enter ();
+              Eio.Fiber.await_cancel ())
+        with
+        | Ok () | Error _ -> failwith "scope ignored cancellation")
+      (fun () -> Eio.Promise.await entered);
+    removed ()
+  in
+  cancel_start ~on:"created" ~until:(fun () -> wait_for "created");
   assert (not (Sys.file_exists own));
   print_endline "start cancelled before the program: nothing is left";
-  cancel_start ~on:"running";
+  cancel_start ~on:"running" ~until:running;
   ended ();
   print_endline "start cancelled after it: the program is gone";
-  let program = get (start ()) in
-  wait_for "running";
+  cancel_scope stubborn;
+  ended ();
+  print_endline "scope cancelled: the program is gone";
+  cancel_scope ~grace:5. (arguments ~on_term:"rm \"$3\"; exit 0");
+  assert (not (Sys.file_exists own));
+  print_endline "scope cancelled: the program handled TERM";
+  let program =
+    get (start (arguments ~on_term:"\"$1\" -S \"$2\" wait-for -S asked"))
+  in
+  running ();
   Eio.Fiber.first
     (fun () ->
       match E.Program.stop ~grace:30. program with
@@ -710,6 +805,73 @@ let interrupted ~socket ~root client =
   ended ();
   assert (E.Program.stop program = Error Error.Closed);
   print_endline "stop cancelled during the grace: the program is gone"
+
+(* An Eio caller cancelled while ten commands of others, which a hook of the
+   daemon slows, wait ahead of its own. *)
+let queued client =
+  let run command = E.Client.run client command in
+  let session = first_session (fun () -> E.Client.capture client) in
+  let cancelled_behind label f =
+    let ahead =
+      List.init 10 (fun _ ->
+          get
+            (E.Client.submit client
+               (Operations.set_option Options.Server ~name:"buffer-limit"
+                  (Options.Integer 50L))))
+    in
+    Eio.Fiber.first
+      (fun () ->
+        f ();
+        failwith "the call ignored cancellation")
+      (fun () -> ());
+    print_endline
+      (label ^ ": "
+      ^
+      match get (E.Operation.inspect (List.nth ahead 9)) with
+      | Queued -> "before the queue is empty"
+      | _ -> "after the whole queue");
+    List.iter (fun op -> get (E.Client.await op)) ahead
+  in
+  let before = numbered run session in
+  cancelled_behind "cancelled start returns" (fun () ->
+      ignore (E.Program.start client ~session ~program:"/bin/cat" []));
+  Printf.printf "windows it created: %d\n%!" (numbered run session - before - 1);
+  let program = get (E.Program.start client ~session ~program:"/bin/cat" []) in
+  cancelled_behind "cancelled stop returns" (fun () ->
+      ignore (E.Program.stop ~grace:30. program));
+  assert (Iarray.length (Snapshot.panes (get (E.Client.capture client))) = 1);
+  print_endline "its pane is removed"
+
+(* More scopes than the client admits commands, and all end together. *)
+let crowd client =
+  let count = 100 in
+  let session = first_session (fun () -> E.Client.capture client) in
+  let left ~cancelled =
+    let started = Array.init (count + 1) (fun _ -> Eio.Promise.create ()) in
+    let turn index = Eio.Promise.await (fst started.(index))
+    and next index = Eio.Promise.resolve (snd started.(index)) () in
+    let results = Array.make count (Ok ()) in
+    next 0;
+    Eio.Fiber.first
+      (fun () ->
+        Eio.Fiber.all
+          (List.init count (fun index () ->
+               turn index;
+               results.(index) <-
+                 E.Program.with_ client ~session ~program:"/bin/cat" []
+                   (fun _ ->
+                     next (index + 1);
+                     if cancelled then Eio.Fiber.await_cancel () else turn count))))
+      (fun () ->
+        turn count;
+        if not cancelled then Eio.Fiber.await_cancel ());
+    Array.iter get results;
+    Iarray.length (Snapshot.panes (get (E.Client.capture client))) - 1
+  in
+  Printf.printf "panes left by %d scopes that returned together: %d\n%!" count
+    (left ~cancelled:false);
+  Printf.printf "panes left by %d scopes cancelled together: %d\n%!" count
+    (left ~cancelled:true)
 
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
@@ -762,11 +924,16 @@ let () =
   | "unix", "raced" -> raced ~binary ~socket
   | "eio", "interrupted" ->
       eio ~timeout:5. ~binary endpoint (interrupted ~socket ~root)
+  | "eio", "queued" -> eio ~binary endpoint queued
+  | "eio", "crowd" -> eio ~binary endpoint crowd
   | "unix", _ ->
       unix ~binary endpoint (fun client ->
           exercise
             {
               run = (fun command -> U.Client.run client command);
+              submit =
+                (fun command ->
+                  Result.map ignore (U.Client.submit client command));
               start =
                 (fun ?cwd ?environment ~session ~program args ->
                   U.Program.start ?cwd ?environment client ~session ~program
@@ -802,6 +969,9 @@ let () =
           exercise
             {
               run = (fun command -> E.Client.run client command);
+              submit =
+                (fun command ->
+                  Result.map ignore (E.Client.submit client command));
               start =
                 (fun ?cwd ?environment ~session ~program args ->
                   E.Program.start ?cwd ?environment client ~session ~program

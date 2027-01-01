@@ -654,7 +654,16 @@ end
     command, as [respawn-pane] without a command does, or when that command is
     over 16 KiB. A pane that [respawn-pane -E] emptied is taken for the
     program's too. The exit is then the hangup that ended the program, but the
-    screen can show another client's text. *)
+    screen can show another client's text.
+
+    Cancelling {!Program.start}, {!Program.stop} or {!Program.with_} ends the
+    program and removes its pane before the cancellation is raised. A
+    {!Program.start} whose window tmux was not yet asked for only ends. The
+    cleanup takes no command slot and goes ahead of the client's queue, behind
+    one command already under way and the cleanup of other cancelled calls. It
+    is at most four exchanges with tmux, each bounded by the client's [timeout];
+    a reply tmux cut short is asked for again, twice at most. {!Program.with_}
+    gives the program its grace first. *)
 module Program : sig
   type t
   (** One started program and the pane it runs in. The handle belongs to the
@@ -704,9 +713,8 @@ module Program : sig
       - Once the program has started it runs on, and its pane stays after it
         ends.
 
-      A cancelled call waits for tmux to answer the command in progress, for at
-      most the client's [timeout]. It then kills the program if tmux has started
-      it, and removes the window, before the cancellation is raised. *)
+      Cancelling the calling fiber kills the program if tmux has started it, and
+      removes the window, as the module description says. *)
 
   val pane : t -> Libtmux.Pane.target
   (** The program's pane, without I/O. It stays valid until {!stop}. *)
@@ -755,9 +763,10 @@ module Program : sig
       two commands goes with it. The program is killed if it still runs, and the
       pane removed, even when the exit could not be read, and that failure is
       the result. A stopped program returns its known exit again; when removal
-      itself failed, call {!stop} again. Cancelling the calling fiber ends the
-      grace: the program is killed and its pane removed before the cancellation
-      is raised. *)
+      itself failed, call {!stop} again. Besides the commands queued ahead of
+      it, {!stop} takes at most [grace] and eight of the client's [timeout]s.
+      Cancelling the calling fiber ends the grace: the program is killed and its
+      pane removed, as the module description says. *)
 
   val with_ :
     ?cwd:string ->

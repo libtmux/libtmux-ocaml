@@ -45,6 +45,10 @@ and 'a operation = {
   wire : (string * string list) list;
   id : string;
   bytes : int;
+  (* Counted against the limits on admitted commands. *)
+  slot : bool;
+  (* Runs before every queued command that is not. *)
+  mutable urgent : bool;
   mutable state : 'a state;
   mutable released : bool;
   mutable created : Created.t list;
@@ -70,9 +74,10 @@ let set op state =
 let release op =
   if not op.released then (
     op.released <- true;
-    op.client.admitted <- op.client.admitted - 1;
-    op.client.bytes <- op.client.bytes - op.bytes;
-    C.Budget.release op.client.connection.budget op.bytes)
+    if op.slot then (
+      op.client.admitted <- op.client.admitted - 1;
+      op.client.bytes <- op.client.bytes - op.bytes;
+      C.Budget.release op.client.connection.budget op.bytes))
 
 let cancel op =
   C.owner op.client.connection;
@@ -83,6 +88,15 @@ let cancel op =
       release op;
       set op Not_started
   | Not_started | Written | Acknowledged | Finished _ | Outcome_unknown _ -> ()
+
+(* Move a command that tmux was not sent yet ahead of those nobody hastened. *)
+let hasten op =
+  C.owner op.client.connection;
+  op.urgent <- true;
+  let urgent, rest =
+    List.partition (fun (Pack op) -> op.urgent) op.client.queue
+  in
+  op.client.queue <- urgent @ rest
 
 let inspect op =
   C.owner op.client.connection;
@@ -263,17 +277,24 @@ let encoded commands =
                { resource = "encoded command bytes"; limit = queue_limit }))
     ending commands
 
-let admit client request =
+let free_slot client =
+  if client.admitted >= 64 then
+    fail (Error.Capacity { resource = "admitted commands"; limit = 64 })
+
+let admit client ~slot request =
   C.owner client.connection;
   if client.connection.closed then fail Error.Closed;
   let wire = wire client.connection request in
   let bytes = match wire with [] -> 512 | commands -> encoded commands in
-  if client.admitted >= 64 then
-    fail (Error.Capacity { resource = "admitted commands"; limit = 64 });
-  if bytes > queue_limit - client.bytes then
-    fail
-      (Error.Capacity { resource = "queued command bytes"; limit = queue_limit });
-  C.Budget.reserve client.connection.budget bytes;
+  if slot then (
+    free_slot client;
+    if bytes > queue_limit - client.bytes then
+      fail
+        (Error.Capacity
+           { resource = "queued command bytes"; limit = queue_limit });
+    C.Budget.reserve client.connection.budget bytes;
+    client.admitted <- client.admitted + 1;
+    client.bytes <- client.bytes + bytes);
   client.sequence <- client.sequence + 1;
   let op =
     {
@@ -285,25 +306,28 @@ let admit client request =
         ^ ":"
         ^ Int.to_string client.sequence;
       bytes;
+      slot;
+      urgent = false;
       state = Queued;
       released = false;
       created = [];
     }
   in
-  client.admitted <- client.admitted + 1;
-  client.bytes <- client.bytes + bytes;
   client.queue <- client.queue @ [ Pack op ];
   client.changed ();
   op
 
-let submit client request =
+(* Without [slot] the limits on admitted commands do not apply: for the few
+   short commands that end a program, one at a time for each. *)
+let submit ?(slot = true) client request =
   C.owner client.connection;
   if client.connection.closed then fail Error.Closed;
-  if client.admitted >= 64 then
-    fail (Error.Capacity { resource = "admitted commands"; limit = 64 });
-  C.Budget.during client.connection.budget
-    (2 * 1024 * 1024)
-    (fun () -> admit client request)
+  if slot then (
+    free_slot client;
+    C.Budget.during client.connection.budget
+      (2 * 1024 * 1024)
+      (fun () -> admit client ~slot request))
+  else admit client ~slot request
 
 let finish op result =
   (match op.state with

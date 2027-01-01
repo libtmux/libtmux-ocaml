@@ -95,10 +95,10 @@ module Client = struct
         Connection.exclusive op.Engine.client.connection (fun () ->
             await_owned ?cancel op))
 
-  let run_request ?cancel t request =
+  let run_request ?cancel ?slot t request =
     Runtime_io.protect (fun () ->
         Connection.exclusive t.engine.connection (fun () ->
-            await_owned ?cancel (Engine.submit t.engine request)))
+            await_owned ?cancel (Engine.submit ?slot t.engine request)))
 
   let run ?cancel t command = run_request ?cancel t (Command command)
 
@@ -141,7 +141,7 @@ module Program = struct
       if Option.exists Cancellation.is_cancelled cancel then
         raise Cancellation.Cancelled
     in
-    let pause ~read ~seconds =
+    let pause _ ~read ~seconds =
       let poll cancel_fd =
         cancelled ();
         (try
@@ -159,10 +159,14 @@ module Program = struct
     in
     Program_runner.
       {
-        run = (fun request -> Client.run_request ?cancel client request);
+        step = Reading;
+        (* Only the steps that read take a token. *)
+        run =
+          (fun step request ->
+            Client.run_request ?cancel client request
+              ~slot:(Program_runner.takes_slot step));
         check = cancelled;
         pause;
-        shield = (fun f -> f ());
         hold = Connection.hold connection;
         let_go = Connection.let_go connection;
         version = connection.version;

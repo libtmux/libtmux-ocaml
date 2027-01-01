@@ -1042,7 +1042,8 @@ module Program : sig
       two commands goes with it. The program is killed if it still runs, and the
       pane removed, even when the exit could not be read, and that failure is
       the result. A stopped program returns its known exit again; when removal
-      itself failed, call {!stop} again. *)
+      itself failed, call {!stop} again. Besides the commands queued ahead of
+      it, {!stop} takes at most [grace] and eight of the client's [timeout]s. *)
 
   val with_ :
     ?cwd:string ->

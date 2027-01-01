@@ -76,7 +76,7 @@ the available headroom:
 | Resource | Current limit or reservation |
 | --- | --- |
 | Aggregate client payload | 32 MiB shared by queues, commands and operation scratch space |
-| Admitted commands | 64; encoded payload accounting remains charged until completion or cancellation before writing |
+| Admitted commands | 64; encoded payload accounting remains charged until completion or cancellation before writing. The few commands that end a `Program` and remove its pane take no slot |
 | Admitted command bytes | 1 MiB shared across admitted operations; submission also temporarily reserves 2 MiB |
 | Client process slots | 8, including the primary control client; each auxiliary slot reserves 128 KiB |
 | Subscriptions | 16 active per client, sharing a verified stream lane per covered session |

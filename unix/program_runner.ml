@@ -2,14 +2,31 @@ open Libtmux
 open Runtime_io
 module Capabilities = Libtmux__Capabilities
 
+(* What becomes of a command when its caller is cancelled, and whether a full
+   queue can refuse it. *)
+type step =
+  (* Nobody waits for it any longer. *)
+  | Reading
+  (* It is withdrawn from the queue. Once tmux was sent it, the caller waits for
+     its result, to learn what there is to remove. *)
+  | Starting
+  (* As [Reading], and a full queue takes it. *)
+  | Stopping
+  (* It runs in any case, then ahead of the queue, and a full queue takes it. *)
+  | Removing
+
+let takes_slot = function
+  | Reading | Starting -> true
+  | Stopping | Removing -> false
+
 type backend = {
-  run : 'a. 'a Engine.request -> ('a, Error.t) result;
+  step : step;
+  run : 'a. step -> 'a Engine.request -> ('a, Error.t) result;
   (* Raise if the caller is being cancelled. *)
   check : unit -> unit;
-  (* Return once a descriptor is readable or the time has passed. *)
-  pause : read:Unix.file_descr list -> seconds:float -> unit;
-  (* Keep bounded cleanup running when the caller is being cancelled. *)
-  shield : 'a. (unit -> 'a) -> 'a;
+  (* Return once a descriptor is readable or the time has passed. Cancelling the
+     caller ends it, but not while [Removing]. *)
+  pause : step -> read:Unix.file_descr list -> seconds:float -> unit;
   (* Keep a descriptor until it is let go of or the client closes. *)
   hold : Unix.file_descr -> Connection.held;
   let_go : Connection.held -> unit;
@@ -57,7 +74,9 @@ let positive name value =
     fail (Error.Invalid_input (name ^ " must be finite and positive"))
 
 let live t = if t.removed then fail Error.Closed
-let run backend command = get (backend.run (Engine.Command command))
+let at step backend = { backend with step }
+let run backend command = get (backend.run backend.step (Command command))
+let rest backend = backend.pause backend.step
 
 (* tmux joins a pane's start command anew for every report, in time that grows
    with the square of the arguments: a second for some near the size limit. *)
@@ -67,12 +86,16 @@ let comparable = 16_384
    cuts a reply that took it over 100 ms to expand. A cut state
    does not decode, and reading it changes nothing, so ask again. *)
 let read backend ?after ~start_command pane =
-  let rec read ?after again =
-    match backend.run (Engine.Program { pane; after; start_command }) with
-    | Error (Error.Malformed_data _) when again > 0 -> read (again - 1)
+  let rec read backend ?after again =
+    match backend.run backend.step (Program { pane; after; start_command }) with
+    | Error (Error.Malformed_data _) when again > 0 ->
+        read
+          (* The program runs now, and its caller must learn of it. *)
+          (if after = None then backend else at Removing backend)
+          (again - 1)
     | report -> get report
   in
-  read ?after 2
+  read backend ?after 2
 
 let pid (Program.Running { pid } | Ended { pid; _ }) = pid
 
@@ -120,7 +143,11 @@ let remove backend t =
    hold its process by pidfd while it runs. A second report shows that tmux had
    not collected the process, so its ID was not reused before the open. *)
 let launch backend t ~start_command respawn =
-  let first = read backend ~after:respawn ~start_command t.created.pane in
+  let first =
+    read (at Starting backend) ~after:respawn ~start_command t.created.pane
+  in
+  (* Killing a process that is not known to be the program is no cleanup. *)
+  let backend = at Removing backend in
   t.identity <-
     Some { pid = pid first.state; start_command = first.start_command };
   match first.state with
@@ -147,13 +174,12 @@ let signal t ~kill =
 (* The last a caller can ask of a program: kill it if it still runs, because it
    can outlive its terminal, and remove its pane. *)
 let dispose backend t =
-  backend.shield (fun () ->
-      Cleanup.run
-        [
-          (fun () -> signal t ~kill:true);
-          (fun () -> remove backend t);
-          (fun () -> let_go backend t);
-        ])
+  Cleanup.run
+    [
+      (fun () -> signal t ~kill:true);
+      (fun () -> remove (at Removing backend) t);
+      (fun () -> let_go backend t);
+    ]
 
 let start backend ?cwd ?environment ~session ~program args =
   List.iter
@@ -181,13 +207,10 @@ let start backend ?cwd ?environment ~session ~program args =
   let seconds =
     Float.to_int (Float.min 86_400. (Float.ceil (8. *. backend.timeout)))
   in
-  (* A caller cancelled during the shielded steps still learns what to remove
-     and which process to end. *)
   let created =
     backend.check ();
-    backend.shield (fun () ->
-        run backend
-          (Operations.create_window ~spawn:(placeholder ~seconds) session))
+    run (at Starting backend)
+      (Operations.create_window ~spawn:(placeholder ~seconds) session)
   in
   let t =
     { created; identity = None; process = None; exit = None; removed = false }
@@ -200,9 +223,8 @@ let start backend ?cwd ?environment ~session ~program args =
     set "remain-on-exit-format" (Options.Text "");
     (* From here the placeholder's end no longer closes the window. *)
     set "remain-on-exit" (Options.Choice "on");
-    backend.shield (fun () ->
-        launch backend t ~start_command
-          (Operations.respawn_pane ~kill_running:true created.pane spawn));
+    launch backend t ~start_command
+      (Operations.respawn_pane ~kill_running:true created.pane spawn);
     backend.check ()
   with
   | () -> t
@@ -229,7 +251,7 @@ let follow backend t ~deadline ~check =
         ~finally:(fun () -> close_fd fd)
         (fun () ->
           while Linux.pidfd_alive fd do
-            backend.pause ~read:[ fd ] ~seconds:(remaining ~deadline);
+            rest backend ~read:[ fd ] ~seconds:(remaining ~deadline);
             if Linux.pidfd_alive fd then check ()
           done)
 
@@ -242,7 +264,7 @@ let longer interval = Float.min 0.05 (interval *. 2.)
 let rec settle backend t ~until interval =
   let left = until -. Linux.now () in
   if left > 0. then (
-    backend.pause ~read:[] ~seconds:(Float.min interval left);
+    rest backend ~read:[] ~seconds:(Float.min interval left);
     match state backend t with
     | Program.Ended { closed = true; _ } | (exception Failure _) -> ()
     | Ended _ | Running _ -> settle backend t ~until (longer interval))
@@ -257,7 +279,7 @@ let await_exit backend t ~deadline =
             ~until:(Float.min deadline (Linux.now () +. closing));
         exit
     | Running _ ->
-        backend.pause ~read:[]
+        rest backend ~read:[]
           ~seconds:(Float.min interval (remaining ~deadline));
         reported (longer interval)
   in
@@ -341,7 +363,7 @@ let stop backend ~grace t =
   positive "program stop grace" grace;
   Cleanup.protect
     ~finally:(fun () -> dispose backend t)
-    (fun () -> terminate backend t ~grace)
+    (fun () -> terminate (at Stopping backend) t ~grace)
 
 let with_ backend ?cwd ?environment ~grace ~session ~program args f =
   positive "program stop grace" grace;
@@ -352,8 +374,7 @@ let with_ backend ?cwd ?environment ~grace ~session ~program args f =
         [
           (fun () ->
             if not t.removed then
-              backend.shield (fun () ->
-                  ignore (terminate backend t ~grace : Program.exit)));
+              ignore (terminate (at Removing backend) t ~grace : Program.exit));
           (fun () -> dispose backend t);
         ])
     (fun () -> f t)
