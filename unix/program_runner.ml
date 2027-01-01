@@ -22,7 +22,7 @@ let takes_slot = function
 type backend = {
   step : step;
   run : 'a. step -> 'a Engine.request -> ('a, Error.t) result;
-  (* Raise if the caller is being cancelled. *)
+  (* Raise if the caller is being cancelled or the client is closing. *)
   check : unit -> unit;
   (* Return once a descriptor is readable or the time has passed. Cancelling the
      caller ends it, but not while [Removing]. *)
@@ -225,6 +225,7 @@ let start backend ?cwd ?environment ~session ~program args =
     set "remain-on-exit" (Options.Choice "on");
     launch backend t ~start_command
       (Operations.respawn_pane ~kill_running:true created.pane spawn);
+    (* Nobody could end the program of a caller or a client that is gone. *)
     backend.check ()
   with
   | () -> t

@@ -666,14 +666,19 @@ end
     program, but the screen can show another client's text.
 
     Cancelling {!Program.start}, {!Program.stop} or {!Program.with_} ends the
-    program and removes its pane before the cancellation is raised. The client
-    stays open for that when its switch ends or another fiber closes it. A
+    program and removes its pane before the cancellation is raised. A
     {!Program.start} whose window tmux was not yet asked for only ends. The
     cleanup takes no command slot and goes ahead of the client's queue, behind
-    one command already under way and the cleanup of other cancelled calls. It
-    is at most four exchanges with tmux, each bounded by the client's [timeout];
-    a reply tmux cut short is asked for again, twice at most. {!Program.with_}
-    gives the program its grace first. *)
+    one command already under way and the cleanup of other cancelled calls. For
+    {!Program.start} and {!Program.stop} it is at most four exchanges with tmux,
+    each bounded by the client's [timeout]. For {!Program.with_} it is at most
+    the program's grace and six [timeout]s. A reply tmux cut short is asked for
+    again, twice at most.
+
+    When the client's switch ends or another fiber closes it, the client stays
+    open for this cleanup, for the time {!Client.close} names. A
+    {!Program.start} still in progress at that moment, also that of
+    {!Program.with_}, ends its program too. *)
 module Program : sig
   type t
   (** One started program and the pane it runs in. The handle belongs to the
@@ -727,7 +732,9 @@ module Program : sig
         ends.
 
       Cancelling the calling fiber kills the program if tmux has started it, and
-      removes the window, as the module description says. *)
+      removes the window, as the module description says. So does a client that
+      starts to close before {!start} returns: the result is
+      {!Libtmux.Error.Closed}. *)
 
   val pane : t -> Libtmux.Pane.target
   (** The program's pane, without I/O. It stays valid until {!stop}. *)
@@ -795,9 +802,11 @@ module Program : sig
       pane as {!stop} does, on every exit of [f], including an exception or Eio
       cancellation. An exception from [f] propagates after that cleanup, and a
       cleanup failure never replaces it. When [f] returns, a cleanup failure is
-      the result. The cleanup needs the client: if that closed while [f] still
-      ran and was not cancelled, or [f] or a failed exchange closed it, the
-      program runs on and its pane stays. *)
+      the result. [f] does not run when the client started to close before it:
+      the result is {!Libtmux.Error.Closed}. The cleanup needs the client: if
+      that closed while [f] still ran and was not cancelled, if [f] or a failed
+      exchange closed it, or if a close gave up on the cleanup, the program runs
+      on and its pane stays. *)
 end
 
 (** Apply workspace plans through Eio while retaining journals across caller

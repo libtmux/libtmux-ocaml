@@ -912,24 +912,52 @@ let interrupted ~socket ~root connect =
       (with_client, " with its client");
       (with_closed_client, " beside a close");
     ];
-  (* Nobody is cancelled here: the close ends the start. *)
-  Eio.Switch.run (fun sw ->
-      let other = connect sw in
-      Eio.Fiber.all
-        [
-          (fun () ->
-            match start other stubborn with
-            | Error Error.Closed -> ()
-            | Error error -> failwith (Format.asprintf "%a" Error.pp error)
-            | Ok _ -> failwith "start ignored the close");
-          (fun () ->
-            wait_for "created";
-            Eio.Fiber.both
-              (fun () -> get (E.Client.close other))
-              (fun () -> close_out (open_out (Filename.concat root "created"))));
-        ]);
-  removed ();
+  (* Nobody is cancelled here: a close, or the end of the client's own switch,
+     ends a start whose reply the stand-in holds back. *)
+  let close_during ~on ~until ~by call =
+    let opened, hold = Eio.Promise.create () in
+    let closing, close = Eio.Promise.create () in
+    Eio.Fiber.all
+      [
+        (fun () ->
+          Eio.Switch.run (fun sw ->
+              let other = connect sw in
+              Eio.Promise.resolve hold other;
+              until ();
+              Eio.Promise.resolve close ();
+              by other));
+        (fun () ->
+          match call (Eio.Promise.await opened) with
+          | Error Error.Closed -> ()
+          | Error error -> failwith (Format.asprintf "%a" Error.pp error)
+          | Ok () -> failwith "the call ignored the close");
+        (fun () ->
+          Eio.Promise.await closing;
+          Eio_unix.sleep 0.1;
+          close_out (open_out (Filename.concat root on)));
+      ];
+    removed ()
+  in
+  let started other = Result.map ignore (start other stubborn) in
+  let scoped other =
+    E.Program.with_ other ~session:(session other) ~program:"/bin/sh" stubborn
+      (fun _ -> failwith "the function of the scope ran")
+  in
+  let close other = get (E.Client.close other) in
+  close_during started ~on:"created" ~by:close ~until:(fun () ->
+      wait_for "created");
   print_endline "start beside a close: nothing is left";
+  List.iter
+    (fun (by, label) ->
+      List.iter
+        (fun (call, name) ->
+          close_during call ~on:"running" ~by ~until:running;
+          ended ();
+          Sys.remove (Filename.concat root "running");
+          print_endline
+            (name ^ label ^ " after the program: the program is gone"))
+        [ (started, "start"); (scoped, "scope") ])
+    [ (close, " beside a close"); (ignore, " past its client's switch") ];
   close_out (open_out (Filename.concat root "running"));
   cancel_scope alone ~grace:5. (arguments ~on_term:"rm \"$3\"; exit 0");
   assert (not (Sys.file_exists own));

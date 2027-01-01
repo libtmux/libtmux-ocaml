@@ -141,11 +141,18 @@ Connect with a longer `timeout` before you start such a program.
 
 Cancelling the fiber of an Eio `start`, `stop` or `with_` ends the program and
 removes its pane before the cancellation is raised. A start whose window tmux
-was not yet asked for only ends. The cleanup needs no free command slot and
-goes ahead of the client's queue, in at most four exchanges, each bounded by
-the exchange timeout; `with_` gives the program its grace period first. The
-client stays open for these calls when its switch ends or another fiber closes
-it. A program that `start` returned runs on when the client closes.
+was not yet asked for only ends. The cleanup needs no free command slot and goes
+ahead of the client's queue. For `start` and `stop` it is at most four
+exchanges, each bounded by the exchange timeout. For `with_` it is at most the
+program's grace period and six exchange timeouts.
+
+When the client's switch ends or another fiber closes it, the client stays open
+for that cleanup. A start still in progress at that moment ends its program too
+and returns `Error.Closed`. A close that reaches its limit goes on, and what it
+gave up on stays: the pane, and the program if it still ran. Two cancelled
+scopes that close each other's client reach that limit. A close by the function
+of `with_`, or by any fiber that function forked, does not wait for that call. A
+program that `start` returned runs on when the client closes.
 
 Another client can respawn the program's pane. The pane then belongs to the
 process that client started: `wait`, `screen`, `stop` and `with_` return

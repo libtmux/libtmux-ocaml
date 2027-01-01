@@ -96,6 +96,11 @@ INTERRUPTED = [
     ]
 ] + [
     "start beside a close: nothing is left",
+    *[
+        f"{call} {how} after the program: the program is gone"
+        for how in ["beside a close", "past its client's switch"]
+        for call in ["start", "scope"]
+    ],
     "scope cancelled: the program handled TERM",
     "stop cancelled during the grace: the program is gone",
     "closed in a cancelled scope: its pane stays",

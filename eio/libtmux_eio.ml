@@ -585,7 +585,10 @@ module Program = struct
       {
         step = Reading;
         run = perform;
-        check = Eio.Fiber.check;
+        check =
+          (fun () ->
+            Eio.Fiber.check ();
+            Client.check_admission client);
         pause;
         hold = C.hold connection;
         let_go = C.let_go connection;
