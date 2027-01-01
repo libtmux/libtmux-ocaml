@@ -168,6 +168,7 @@ module Program = struct
         check = cancelled;
         pause;
         sleep = Unix.sleepf;
+        removals = connection.removals;
         hold = Connection.hold connection;
         let_go = Connection.let_go connection;
         version = connection.version;

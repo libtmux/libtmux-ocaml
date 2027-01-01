@@ -618,6 +618,7 @@ module Program = struct
         pause;
         sleep =
           (fun seconds -> Eio.Cancel.protect (fun () -> client.sleep seconds));
+        removals = connection.removals;
         hold = C.hold connection;
         let_go = C.let_go connection;
         version = connection.version;

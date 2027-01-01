@@ -532,6 +532,7 @@ let raced ~binary ~socket =
         check = ignore;
         pause;
         sleep = Unix.sleepf;
+        removals = connection.removals;
         hold = Connection.hold connection;
         let_go = Connection.let_go connection;
         version = connection.version;
@@ -754,6 +755,30 @@ let raced ~binary ~socket =
   | Ok (Ended _) | Error _ -> failwith "the other process is gone");
   ignore (ask (Command (Operations.kill_pane pane)));
   print_endline "respawned as it is removed: the other process runs on";
+  assert (!(backend.removals) > 0);
+  (* The daemon takes a second to begin the removal. Without a sign that other
+     panes go, a stop waits for eight timeouts. *)
+  other ~binary ~socket
+    [ "set-option"; "-s"; "command-alias[100]"; "run-shell=run-shell -d 1" ];
+  let delayed ?(beside = false) timeout =
+    let program = Runner.start backend ~session ~program:"/bin/cat" [] in
+    let run : type a. a Engine.request -> (a, Error.t) result =
+     fun request ->
+      if beside then incr backend.removals;
+      ask request
+    in
+    let backend = { backend with Runner.timeout; run = (fun _ -> run) } in
+    (program, Io.protect (fun () -> Runner.stop backend ~grace:1. program))
+  in
+  report "removed late, stop" (get (snd (delayed 0.5)));
+  report "removed late beside others, stop"
+    (get (snd (delayed ~beside:true 0.02)));
+  (match delayed 0.02 with
+  | program, Error Error.Deadline_exceeded ->
+      report "removed too late, second stop"
+        (Runner.stop backend ~grace:1. program)
+  | _, (Ok _ | Error _) -> failwith "stop did not give up");
+  other ~binary ~socket [ "set-option"; "-su"; "command-alias[100]" ];
   (* tmux takes too long to print a start command near the size limit, so a
      long one is not asked for. *)
   let asked = ref [] in

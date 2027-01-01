@@ -48,6 +48,8 @@ type t = {
   mutable lane_slots : int;
   mutable cleanup_buffers : string list;
   mutable held : held list;
+  (* Counts the program panes that were removed. *)
+  removals : int ref;
   mutable on_close : unit -> unit;
   mutable exit_expected : bool;
 }
@@ -284,6 +286,7 @@ let connect_process ?(timeout = 1.) ~io ~binary ~arguments ~initial endpoint =
       lane_slots = 1;
       cleanup_buffers = [];
       held = [];
+      removals = ref 0;
       on_close = (fun () -> ());
       exit_expected = false;
     }

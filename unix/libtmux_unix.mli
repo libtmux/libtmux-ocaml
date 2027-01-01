@@ -1048,7 +1048,9 @@ module Program : sig
       the exit could not be read, and that failure is the result. A stopped
       program returns its known exit again; when removal itself failed, call
       {!stop} again. Besides the commands queued ahead of it, {!stop} takes at
-      most [grace] and eleven of the client's [timeout]s. *)
+      most [grace] and eighteen of the client's [timeout]s. Eight of them are
+      for the daemon to remove the pane, and start again whenever the pane of
+      another call goes. *)
 
   val with_ :
     ?cwd:string ->

@@ -497,6 +497,7 @@ let program_gate () =
             Error Error.Closed);
         check = ignore;
         pause = (fun _ ~read:_ ~seconds:_ -> ());
+        removals = ref 0;
         hold = (fun fd -> { descriptor = Some fd });
         sleep = Unix.sleepf;
         let_go = (fun held -> Option.iter Unix.close held.descriptor);

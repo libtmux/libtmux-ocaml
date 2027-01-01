@@ -68,6 +68,9 @@ RACED = [
     "a pane that goes meanwhile: exited 7",
     "a pane that goes after the exit: exited 0",
     "respawned as it is removed: the other process runs on",
+    "removed late, stop: signal 15",
+    "removed late beside others, stop: signal 15",
+    "removed too late, second stop: signal 15",
     "16000 bytes, start command compared: exited 0",
     "17000 bytes, start command not compared: exited 0",
 ]

@@ -671,9 +671,11 @@ end
     {!Program.start} whose window tmux was not yet asked for only ends. The
     cleanup takes no command slot and goes ahead of the client's queue, behind
     one command already under way and the cleanup of other cancelled calls. For
-    {!Program.start} and {!Program.stop} it is at most seven of the client's
-    [timeout]s. For {!Program.with_} it is at most the program's grace and nine
-    [timeout]s. A reply tmux cut short is asked for again, twice at most.
+    {!Program.start} and {!Program.stop} it is at most fourteen of the client's
+    [timeout]s. For {!Program.with_} it is at most the program's grace and
+    sixteen [timeout]s. Eight of them are for the daemon to remove the pane, and
+    start again whenever the pane of another call goes. A reply tmux cut short
+    is asked for again, twice at most.
 
     When the client's switch ends or another fiber closes it, the client stays
     open for this cleanup, for the time {!Client.close} names. A
@@ -785,9 +787,10 @@ module Program : sig
       the exit could not be read, and that failure is the result. A stopped
       program returns its known exit again; when removal itself failed, call
       {!stop} again. Besides the commands queued ahead of it, {!stop} takes at
-      most [grace] and eleven of the client's [timeout]s. Cancelling the calling
-      fiber ends the grace: the program is killed and its pane removed, as the
-      module description says. *)
+      most [grace] and eighteen of the client's [timeout]s. Eight of them are
+      for the daemon to remove the pane, and start again whenever the pane of
+      another call goes. Cancelling the calling fiber ends the grace: the
+      program is killed and its pane removed, as the module description says. *)
 
   val with_ :
     ?cwd:string ->

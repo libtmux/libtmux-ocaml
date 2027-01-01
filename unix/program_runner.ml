@@ -30,6 +30,8 @@ type backend = {
   pause : step -> read:Unix.file_descr list -> seconds:float -> unit;
   (* Let this time pass, also for a client that is closed. *)
   sleep : float -> unit;
+  (* Counts the panes this client's calls removed. *)
+  removals : int ref;
   (* Keep a descriptor until it is let go of or the client closes. *)
   hold : Unix.file_descr -> Connection.held;
   let_go : Connection.held -> unit;
@@ -163,16 +165,23 @@ let daemon_ends backend t =
 
 (* Remove the pane unless it was respawned: what runs there now is not the
    program. The daemon does that in a job of its own, so look until the pane is
-   gone. Only a look that began after the deadline counts as late, because it
-   can have waited for its turn. *)
+   gone. Many jobs at once take turns, so the limit starts again whenever the
+   pane of another call goes. Only a look that began after the deadline counts
+   as late, because it can have waited for its turn. *)
 let remove backend t =
   if not t.removed then (
-    let rec gone ~deadline interval =
+    let limit = 8. *. backend.timeout in
+    let rec gone ~removals ~deadline interval =
       rest backend ~read:[] ~seconds:interval;
-      let late = Linux.now () > deadline in
+      let now = Linux.now () in
       ignore (state backend t : Program.state);
-      if late then fail Error.Deadline_exceeded;
-      gone ~deadline (longer interval)
+      if !(backend.removals) <> removals then look (longer interval)
+      else if now > deadline then fail Error.Deadline_exceeded
+      else gone ~removals ~deadline (longer interval)
+    and look interval =
+      gone ~removals:!(backend.removals)
+        ~deadline:(Linux.now () +. limit)
+        interval
     in
     (try
        if t.identity <> None then ignore (state backend t : Program.state);
@@ -180,7 +189,7 @@ let remove backend t =
        ignore
          (report backend ~after:(Engine.Remove { pid }) t
            : Command_encoding.program_report);
-       try gone ~deadline:(Linux.now () +. backend.timeout) 0.001
+       try look 0.004
        with
        | Failure (Error.Disconnected _ | Error.Closed | Error.Outcome_unknown _)
        when daemon_ends backend t
@@ -188,6 +197,7 @@ let remove backend t =
          ()
      with Failure (Error.No_such_entity _) -> ());
     t.removed <- true;
+    incr backend.removals;
     let_go backend t)
 
 (* Start the program, record what tmux reports for it in the same exchange and
