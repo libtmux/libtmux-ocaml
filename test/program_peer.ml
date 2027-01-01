@@ -140,6 +140,28 @@ let exercise backend ~binary ~socket ~script ~root =
   report "stopped handling TERM" (get (backend.stop ~grace:5. program));
   assert (gone (backend.pane program));
 
+  (* A child that writes on after the program. Mostly tmux sees bytes pending as
+     it collects the program, and then it leaves the terminal open. The child
+     ends with the terminal, or on its processor time. *)
+  let child = "trap '' HUP; ulimit -t 5; yes & sleep 0.1; exit 7" in
+  let rec beside attempts =
+    let program = start "/bin/sh" [ "-c"; child ] in
+    let waited = get (backend.wait program) in
+    let held =
+      match run (Operations.program_state (backend.pane program)) with
+      | Ended { closed; _ } -> not closed
+      | Running _ -> failwith "an ended program runs"
+    in
+    let stopped = get (backend.stop program) in
+    assert (gone (backend.pane program));
+    if held then (
+      report "exits beside a child that writes" waited;
+      report "stopped beside it" stopped)
+    else if attempts = 0 then failwith "tmux closed every terminal"
+    else beside (attempts - 1)
+  in
+  beside 9;
+
   let program = start "/bin/cat" [] in
   let lost =
     Error

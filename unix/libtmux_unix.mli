@@ -1003,16 +1003,19 @@ module Program : sig
     ?timeout:float ->
     t ->
     (Libtmux.Program.exit, Libtmux.Error.t) result
-  (** Wait until the program has ended and tmux has closed its terminal, then
-      return how it ended. The wait follows the program's process and then reads
-      the exit from tmux. [timeout] defaults to one second; when it passes the
-      result is {!Libtmux.Error.Deadline_exceeded} and the program keeps
-      running, so wait again or {!stop} it. Cancelling [cancel] raises
-      {!Cancellation.Cancelled} and leaves the program as it is. A known exit is
-      returned again without I/O, including after {!stop}. A pane that something
-      else removed has no exit to read: the result is
-      {!Libtmux.Error.No_such_entity}, and {!Libtmux.Error.Respawned} for a pane
-      that was respawned. *)
+  (** Wait until the program has ended, then return how. The wait follows the
+      program's process, reads the exit from tmux and lets tmux close the
+      terminal, which shows that it has read all output. A child the program
+      left behind can hold the terminal open while it writes: the exit is then
+      returned after a quarter of a second, or at [timeout] if that is sooner,
+      and the screen can still change. [timeout] defaults to one second; when it
+      passes before tmux reports an exit the result is
+      {!Libtmux.Error.Deadline_exceeded} and the program keeps running, so wait
+      again or {!stop} it. Cancelling [cancel] raises {!Cancellation.Cancelled}
+      and leaves the program as it is. A known exit is returned again without
+      I/O, including after {!stop}. A pane that something else removed has no
+      exit to read: the result is {!Libtmux.Error.No_such_entity}, and
+      {!Libtmux.Error.Respawned} for a pane that was respawned. *)
 
   val screen :
     ?cancel:Cancellation.t ->

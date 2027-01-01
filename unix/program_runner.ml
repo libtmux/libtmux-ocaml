@@ -233,15 +233,33 @@ let follow backend t ~deadline ~check =
             if Linux.pidfd_alive fd then check ()
           done)
 
+(* How long a known exit waits for tmux to close the terminal, which shows that
+   all output was read. tmux leaves it open for a child of the program when
+   bytes were pending as it collected the program. *)
+let closing = 0.25
+let longer interval = Float.min 0.05 (interval *. 2.)
+
+let rec settle backend t ~until interval =
+  let left = until -. Linux.now () in
+  if left > 0. then (
+    backend.pause ~read:[] ~seconds:(Float.min interval left);
+    match state backend t with
+    | Program.Ended { closed = true; _ } | (exception Failure _) -> ()
+    | Ended _ | Running _ -> settle backend t ~until (longer interval))
+
 let await_exit backend t ~deadline =
   (* tmux reports the exit shortly after the process is gone. *)
   let rec reported interval =
     match state backend t with
-    | Program.Ended { exit; closed = true; _ } -> exit
-    | Running _ | Ended _ ->
+    | Program.Ended { exit; closed; _ } ->
+        if not closed then
+          settle backend t 0.001
+            ~until:(Float.min deadline (Linux.now () +. closing));
+        exit
+    | Running _ ->
         backend.pause ~read:[]
           ~seconds:(Float.min interval (remaining ~deadline));
-        reported (Float.min 0.05 (interval *. 2.))
+        reported (longer interval)
   in
   let check () = ignore (state backend t : Program.state) in
   check ();

@@ -119,9 +119,11 @@ to read a command with thousands of arguments, and a timeout closes the client.
 Connect with a longer `timeout` before you start such a program.
 
 - `Program.wait` follows the program's process and returns `Exited status` or
-  `Signaled signal`. A timeout leaves the program running. tmux reports a
-  program it could not execute as an exit too: status 1 when arguments were
-  given, and 127 for a missing program started alone.
+  `Signaled signal`. A timeout leaves the program running. A child the program
+  left behind can hold the terminal open while it writes: `wait` then returns
+  the exit after a quarter of a second, and the screen can still change. tmux
+  reports a program it could not execute as an exit too: status 1 when arguments
+  were given, and 127 for a missing program started alone.
 - `Program.screen` reads the visible rows of the program's pane; after `wait`
   that is the final screen. Standard output and standard error are merged and
   rendered there, and rows that scrolled away are not included. The end of the

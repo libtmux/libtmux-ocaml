@@ -154,7 +154,9 @@ the end of the output. A program whose last output matters stays until that
 output is on the screen, as the native suite's program does. `Program.stop`
 signals the one process tmux started, so a program that leaves children behind
 is finished when that first process is; removing the pane then hangs up
-whatever still holds its terminal.
+whatever still holds its terminal. tmux keeps the terminal open for such a child
+when bytes were pending as it collected the program. `Program.wait` and `stop`
+then wait at most a quarter of a second more before they return the exit.
 
 `Program` tells its own process from one another client started in the pane
 with `respawn-pane`, and returns `Error.Respawned` for any other. It compares
