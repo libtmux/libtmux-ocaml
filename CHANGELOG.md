@@ -14,6 +14,9 @@
 - Breaking: `Error.t` gains `Respawned`, which the program calls return for a
   pane another client respawned. An exhaustive match on `Error.t` needs a case
   for it. (#24)
+- Breaking: `Command.view` gains `Program_state`, the command
+  `Operations.program_state` builds. An exhaustive match on a view needs a case
+  for it. (#24)
 - `Exec` with a program and no arguments starts it through `/usr/bin/env`, or
   through `/bin/sh` when its name contains `=`, in every call that takes a
   `Spawn.t`. Where `/bin/sh` is bash, the shell could write a locale warning on
