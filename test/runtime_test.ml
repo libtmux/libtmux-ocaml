@@ -385,27 +385,27 @@ let program_exit_fields () =
     (fun (label, fields, expected) ->
       Alcotest.(check (result state error)) label (Ok expected) (read fields))
     [
-      ("status", [ "1"; "7"; ""; "41"; "tty" ], ended (Exited 7));
+      ("status", [ "1"; "7"; ""; "41"; "tty"; "0" ], ended (Exited 7));
       ( "signal number",
-        [ "1"; ""; "15"; "41"; "tty" ],
+        [ "1"; ""; "15"; "41"; "tty"; "0" ],
         ended (Signaled (Number 15)) );
       ( "signal name",
-        [ "1"; ""; "TERM"; "41"; "tty" ],
+        [ "1"; ""; "TERM"; "41"; "tty"; "0" ],
         ended (Signaled (Name "TERM")) );
-      ("running", [ "0"; ""; ""; "41"; "tty" ], Running { pid = Some 41 });
+      ("running", [ "0"; ""; ""; "41"; "tty"; "0" ], Running { pid = Some 41 });
       ( "terminal closed first",
-        [ "1"; ""; ""; "41"; "tty" ],
+        [ "1"; ""; ""; "41"; "tty"; "0" ],
         Running { pid = Some 41 } );
       ( "collected first",
-        [ "0"; "7"; ""; "41"; "tty" ],
+        [ "0"; "7"; ""; "41"; "tty"; "0" ],
         ended ~closed:false (Exited 7) );
-      ("no process", [ "0"; ""; ""; "0"; "tty" ], Running { pid = None });
+      ("no process", [ "0"; ""; ""; "0"; "tty"; "0" ], Running { pid = None });
       (* tmux 3.8 reports no process once the terminal is closed. *)
       ( "ended without a process",
-        [ "1"; "7"; ""; ""; "tty" ],
+        [ "1"; "7"; ""; ""; "tty"; "0" ],
         Ended { exit = Exited 7; pid = None; closed = true } );
       ( "with its start command",
-        [ "1"; "7"; ""; "41"; "tty"; "\"sh -c true\"" ],
+        [ "1"; "7"; ""; "41"; "tty"; "0"; "\"sh -c true\"" ],
         ended (Exited 7) );
     ];
   List.iter
@@ -416,15 +416,15 @@ let program_exit_fields () =
         | Error (Error.Malformed_data _) -> true
         | Ok _ | Error _ -> false))
     [
-      [ "1"; "7"; "15"; "41"; "tty" ];
-      [ "1"; "x"; ""; "41"; "tty" ];
-      [ "2"; ""; ""; "41"; "tty" ];
-      [ "0"; ""; ""; "x"; "tty" ];
+      [ "1"; "7"; "15"; "41"; "tty"; "0" ];
+      [ "1"; "x"; ""; "41"; "tty"; "0" ];
+      [ "2"; ""; ""; "41"; "tty"; "0" ];
+      [ "0"; ""; ""; "x"; "tty"; "0" ];
       [ "1"; "7"; ""; "41" ];
     ];
   Alcotest.(check bool)
     "cut in the last field" true
-    (match report [ "1"; "7"; ""; "41"; "tty"; "" ] with
+    (match report [ "1"; "7"; ""; "41"; "tty"; "0"; "" ] with
     | Error (Error.Malformed_data _) -> true
     | Ok _ | Error _ -> false);
   (* tmux answers for a pane it cannot find, with every field empty. A reply
@@ -436,20 +436,23 @@ let program_exit_fields () =
         (report fields
         = Error (Error.No_such_entity { kind = "pane"; id = "%7" })))
     [
-      [ ""; ""; ""; ""; ""; "" ];
-      [ "1"; "7"; ""; "41"; "tty"; "%0" ];
       [ ""; ""; ""; ""; ""; ""; "" ];
-      [ "1"; "7"; ""; "41"; "tty"; "cat"; "%0" ];
+      [ ""; ""; ""; ""; ""; ""; ""; "" ];
+      [ "1"; "7"; ""; "41"; "tty"; "0"; "%0" ];
+      [ "1"; "7"; ""; "41"; "tty"; "0"; "cat"; "%0" ];
     ];
-  (* A live program that closed its terminal leaves its name there. *)
-  let emptied tty =
-    Result.map
-      (fun (report : Encoding.program_report) -> report.emptied)
-      (report [ "0"; ""; ""; ""; tty; "%7" ])
+  let read field tty pipe =
+    Result.map field (report [ "0"; ""; ""; ""; tty; pipe; "%7" ])
   in
+  let emptied = read (fun (report : Encoding.program_report) -> report.emptied)
+  and piped = read (fun (report : Encoding.program_report) -> report.piped) in
+  (* A live program that closed its terminal leaves its name there. *)
   Alcotest.(check bool)
     "emptied" true
-    (emptied "" = Ok true && emptied "tty" = Ok false)
+    (emptied "" "0" = Ok true && emptied "tty" "0" = Ok false);
+  Alcotest.(check bool)
+    "piped" true
+    (piped "tty" "1" = Ok true && piped "tty" "0" = Ok false)
 
 (* tmux runs a command of one word in a shell, so a program alone needs another
    program before it. *)

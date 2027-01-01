@@ -435,11 +435,18 @@ type program_report = {
   (* A pane without a terminal runs nothing. From 3.8a, [respawn-pane -E]
      leaves one, and tmux reports no end for the program it took away. *)
   emptied : bool;
+  (* A [pipe-pane] command reads the pane's output. The library opens none. *)
+  piped : bool;
 }
 
 let program_fields ~start_command =
   [
-    "pane_dead"; "pane_dead_status"; "pane_dead_signal"; "pane_pid"; "pane_tty";
+    "pane_dead";
+    "pane_dead_status";
+    "pane_dead_signal";
+    "pane_pid";
+    "pane_tty";
+    "pane_pipe";
   ]
   @ (if start_command then [ "pane_start_command" ] else [])
   @ [ "pane_id" ]
@@ -486,7 +493,7 @@ let program_report ~pane fields =
     | _ -> malformed "exit state"
   in
   match fields with
-  | dead :: status :: signal :: pid :: tty :: rest ->
+  | dead :: status :: signal :: pid :: tty :: pipe :: rest ->
       let start_command, id =
         match rest with
         | [ id ] -> (None, id)
@@ -497,5 +504,6 @@ let program_report ~pane fields =
         state = state dead status signal pid id;
         start_command;
         emptied = tty = "";
+        piped = pipe = "1";
       }
   | _ -> malformed "exit state"

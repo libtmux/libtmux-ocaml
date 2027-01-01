@@ -46,7 +46,8 @@ let hold_back directory line =
     when String.starts_with ~prefix:"@" window
          && String.starts_with ~prefix:"\\%" pane ->
       until "created"
-  | "0" :: "" :: "" :: _ -> until "running"
+  (* A report with the start command, which a placeholder is not asked for. *)
+  | [ "0"; ""; ""; _; _; _; _; _ ] -> until "running"
   | _ -> ()
 
 let relay ~version ~hold real arguments =

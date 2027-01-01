@@ -127,13 +127,17 @@ Connect with a longer `timeout` before you start such a program.
   left behind can hold the terminal open while it writes: `wait` then returns
   the exit after a quarter of a second, and the screen can still change. tmux
   reports a program it could not execute as an exit too: status 1 when arguments
-  were given, and 127 for a missing program started alone.
+  were given, and 127 for a missing program started alone. While a `pipe-pane`
+  command of another client still reads the pane's output, `wait` goes on until
+  that has all of it, at most until its timeout, and then returns the exit.
 - `Program.screen` reads the visible rows of the program's pane; after `wait`
   that is the final screen. Standard output and standard error are merged and
   rendered there, and rows that scrolled away are not included. The end of the
   output can be missing when the program exits right after writing it.
 - `Program.stop` sends TERM, then KILL after a grace period, returns how the
   program ended and removes its pane. The session and its other windows stay.
+  Removing the pane cuts off what a `pipe-pane` command did not read within that
+  grace: call `wait` first, with the time the command needs.
 - `Program.with_` starts a program, runs a function on it and stops it on
   every exit of that function. That needs the client: if it closed while the
   function still ran, or a failed exchange closed it, the program runs on and

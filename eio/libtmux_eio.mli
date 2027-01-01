@@ -749,13 +749,14 @@ module Program : sig
       terminal, which shows that it has read all output. A child the program
       left behind can hold the terminal open while it writes: the exit is then
       returned after a quarter of a second, or at [timeout] if that is sooner,
-      and the screen can still change. [timeout] defaults to one second; when it
-      passes before tmux reports an exit the result is
-      {!Libtmux.Error.Deadline_exceeded} and the program keeps running, so wait
-      again or {!stop} it. Cancelling the calling fiber raises Eio's
-      cancellation and leaves the program as it is. A known exit is returned
-      again without I/O, including after {!stop}. A pane that something else
-      removed has no exit to read: the result is
+      and the screen can still change. So can a [pipe-pane] command that has
+      output to read: the exit is then returned when it has read that, or at
+      [timeout]. [timeout] defaults to one second; when it passes before tmux
+      reports an exit the result is {!Libtmux.Error.Deadline_exceeded} and the
+      program keeps running, so wait again or {!stop} it. Cancelling the calling
+      fiber raises Eio's cancellation and leaves the program as it is. A known
+      exit is returned again without I/O, including after {!stop}. A pane that
+      something else removed has no exit to read: the result is
       {!Libtmux.Error.No_such_entity}, and {!Libtmux.Error.Respawned} for a pane
       that was respawned. *)
 
@@ -776,7 +777,8 @@ module Program : sig
       0.2), KILL; the result is how it ended: a {!Libtmux.Program.Signaled}
       exit, or the [Exited] status of a program that handles TERM and exits.
       Only the process tmux started is signalled; removing the pane then hangs
-      up whatever still holds its terminal. A pane that was respawned stays: the
+      up whatever still holds its terminal, and cuts off what a [pipe-pane]
+      command did not read within [grace]. A pane that was respawned stays: the
       program is ended if it outlived its terminal, and the result is
       {!Libtmux.Error.Respawned}, also when {!wait} knows the program's exit.
       The pane is checked just before it is removed, so a respawn between those

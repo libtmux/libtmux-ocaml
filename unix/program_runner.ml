@@ -282,28 +282,32 @@ let follow backend t ~deadline ~check =
 
 (* How long a known exit waits for tmux to close the terminal, which shows that
    all output was read. tmux leaves it open for a child of the program when
-   bytes were pending as it collected the program. *)
+   bytes were pending as it collected the program. It also does while a
+   [pipe-pane] command still has output to read, and removing the pane would
+   throw that output away, so a pipe gets all the time the caller has. *)
 let closing = 0.25
 let longer interval = Float.min 0.05 (interval *. 2.)
 
-let rec settle backend t ~until interval =
-  let left = until -. Linux.now () in
-  if left > 0. then (
-    rest backend ~read:[] ~seconds:(Float.min interval left);
-    match state backend t with
-    | Program.Ended { closed = true; _ } | (exception Failure _) -> ()
-    | Ended _ | Running _ -> settle backend t ~until (longer interval))
+let settle backend t ~deadline ~piped =
+  let soon = Float.min deadline (Linux.now () +. closing) in
+  let rec look ~piped interval =
+    let left = (if piped then deadline else soon) -. Linux.now () in
+    if left > 0. then (
+      rest backend ~read:[] ~seconds:(Float.min interval left);
+      match report backend t with
+      | { state = Ended { closed = true; _ }; _ } | (exception Failure _) -> ()
+      | { piped; _ } -> look ~piped (longer interval))
+  in
+  look ~piped 0.001
 
 let await_exit backend t ~deadline =
   (* tmux reports the exit shortly after the process is gone. *)
   let rec reported interval =
-    match state backend t with
-    | Program.Ended { exit; closed; _ } ->
-        if not closed then
-          settle backend t 0.001
-            ~until:(Float.min deadline (Linux.now () +. closing));
+    match report backend t with
+    | { state = Ended { exit; closed; _ }; piped; _ } ->
+        if not closed then settle backend t ~deadline ~piped;
         exit
-    | Running _ ->
+    | { state = Running _; _ } ->
         rest backend ~read:[]
           ~seconds:(Float.min interval (remaining ~deadline));
         reported (longer interval)

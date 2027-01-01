@@ -75,6 +75,14 @@ EMPTIED = [
     "emptied, stop: signal 1",
     "outlives an emptied pane, stop: signal 15",
 ]
+# A command of another client still reads the pane's output.
+PIPED = [
+    "piped, wait: exited 7",
+    "piped, stop: exited 7",
+    "piped, rows in the log: 20000",
+    "piped for longer, wait: exited 7",
+    "piped for longer, stop: exited 7",
+]
 # Hooks that block the queue tmux runs event hooks in.
 SLOW_HOOK = dict.fromkeys(
     ["window-linked", "window-renamed", "window-layout-changed", "pane-died"],
@@ -186,7 +194,7 @@ def refused(
         [str(peer), binary, str(fixture.socket), backend, "refused", ""],
         env=environment,
         capture_output=True,
-        timeout=10,
+        timeout=20,
         check=False,
     )
     assert result.returncode == 0, (binary, backend, result.stderr)
@@ -219,7 +227,7 @@ def abandoned(fixture: TmuxFixture) -> float:
             ],
             env=fixture.environment,
             capture_output=True,
-            timeout=10,
+            timeout=20,
             check=False,
         )
         assert result.returncode == 0, (fixture.binary, backend, result.stderr)
@@ -237,7 +245,7 @@ def documented(fixture: TmuxFixture, release: str, supported: bool) -> None:
         [str(example), fixture.binary],
         env=fixture.environment,
         capture_output=True,
-        timeout=10,
+        timeout=20,
         check=False,
     )
     assert result.returncode == 0, (fixture.binary, result.stderr)
@@ -275,7 +283,7 @@ def shared(
     *,
     hooks: dict[str, str] | None = None,
     held: bool = False,
-    timeout: float = 10,
+    timeout: float = 20,
 ) -> list[str]:
     """Run one mode of the peer in which somebody else reaches the program too."""
     for name, command in (hooks or {}).items():
@@ -338,7 +346,7 @@ def ran(fixture: TmuxFixture, backend: str) -> None:
         env=fixture.environment,
         capture_output=True,
         # Bounds every program the peer starts, two of them Python.
-        timeout=10,
+        timeout=20,
         check=False,
     )
     assert result.returncode == 0, (
@@ -380,6 +388,7 @@ for binary in test_tmux_binaries():
                             if hides_closed
                             else []
                         )
+                        + shared(fixture, backend, "piped", PIPED)
                         + shared(fixture, backend, "hooked", HOOKED, hooks=SLOW_HOOK)
                         # Both backends wait and stop through one runner, and
                         # only Eio can cancel a start or a stop.

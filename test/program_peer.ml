@@ -304,6 +304,15 @@ let finished client =
   | _, Unix.WEXITED 0 -> ()
   | _ -> failwith "the other client failed"
 
+(* A command of another client. *)
+let other ~binary ~socket arguments =
+  let client =
+    Unix.create_process binary
+      (Array.of_list ([ binary; "-S"; socket ] @ arguments))
+      Unix.stdin Unix.stdout Unix.stderr
+  in
+  finished client
+
 (* Arguments of a shell that runs [script] once [release] is called, or after
    ten seconds. *)
 let held script ~socket =
@@ -788,6 +797,38 @@ let emptied backend ~binary ~socket =
   gone pid;
   kill pane
 
+(* Another client logs the pane through a command that reads late. tmux keeps
+   the pane alive for that, and would lose the rest of the log with it. *)
+let piped backend ~binary ~socket =
+  let session = first_session (fun () -> backend.run (Operations.capture ())) in
+  let log = socket ^ ".log" in
+  let arguments, release = held "seq 1 20000; exit 7" ~socket in
+  let program = get (backend.start ~session ~program:"/bin/sh" arguments) in
+  let id = Pane.Id.to_string (Pane.Target.id (backend.pane program)) in
+  other ~binary ~socket
+    [ "pipe-pane"; "-t"; id; "sleep 0.6; exec cat >'" ^ log ^ "'" ];
+  release (fun () ->
+      report "piped, wait" (get (backend.wait ~timeout:10. program)));
+  report "piped, stop" (get (backend.stop program));
+  let rec rows attempts =
+    let text = In_channel.with_open_bin log In_channel.input_all in
+    let count = List.length (String.split_on_char '\n' text) - 1 in
+    if count = 20_000 || attempts = 0 then count
+    else (
+      Unix.sleepf 0.02;
+      rows (attempts - 1))
+  in
+  Printf.printf "piped, rows in the log: %d\n%!" (rows 100);
+  Sys.remove log;
+  (* The exit outlives a caller that does not wait for the pipe. *)
+  let arguments, release = held "seq 1 20000; exit 7" ~socket in
+  let program = get (backend.start ~session ~program:"/bin/sh" arguments) in
+  let id = Pane.Id.to_string (Pane.Target.id (backend.pane program)) in
+  other ~binary ~socket [ "pipe-pane"; "-t"; id; "exec sleep 10" ];
+  release (fun () ->
+      report "piped for longer, wait" (get (backend.wait ~timeout:1.5 program)));
+  report "piped for longer, stop" (get (backend.stop program))
+
 (* Hooks of the daemon block the queue tmux runs event hooks in. Another client
    then puts a process of its own in the pane, and it ends at once. *)
 let hooked backend ~binary ~socket =
@@ -1251,6 +1292,7 @@ let () =
     | "respawned" -> respawned backend ~binary ~socket
     | "hooked" -> hooked backend ~binary ~socket
     | "emptied" -> emptied backend ~binary ~socket
+    | "piped" -> piped backend ~binary ~socket
     | _ -> exercise backend ~binary ~socket ~script ~root
   in
   match (Sys.argv.(3), script) with
