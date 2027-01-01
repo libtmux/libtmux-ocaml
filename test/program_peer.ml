@@ -747,6 +747,8 @@ let raced ~binary ~socket =
    with
   | Error (Error.Respawned _) -> ()
   | Ok _ | Error _ -> failwith "stop missed the respawn");
+  (* The daemon takes a moment to remove a pane. *)
+  Unix.sleepf 0.5;
   (match ask (Command (Operations.program_state pane)) with
   | Ok (Running _) -> ()
   | Ok (Ended _) | Error _ -> failwith "the other process is gone");
