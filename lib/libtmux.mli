@@ -913,8 +913,10 @@ module Spawn : sig
       occurs at admission. With no arguments, [Exec] starts the program through
       [/usr/bin/env], or [/bin/sh] when its name contains [=], because tmux
       treats a single argument as shell code. Where that [/bin/sh] is bash, it
-      can write to the screen first, such as a locale warning. tmux looks a name
-      without a slash up in the new pane's [PATH], which [environment] can set.
+      can write to the screen first, such as a locale warning. That shell can
+      change [IFS], [OPTIND] and [PPID] in the program's environment and drop
+      variables whose names are not shell identifiers. tmux looks a name without
+      a slash up in the new pane's [PATH], which [environment] can set.
       [Default] follows tmux defaults on creation and reuses the previous
       command on respawn. *)
 
