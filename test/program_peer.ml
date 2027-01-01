@@ -1211,9 +1211,9 @@ let queued connect =
     (numbered run session - before - 1)
 
 (* How long a close waits. Two scopes, cancelled together, close each other's
-   client, so each close would wait for the other until its limit ends it. A
-   close beside a stop waits for a grace that is longer than the rest of its
-   limit. *)
+   client, so each close would wait for the other until its limit ends it. Any
+   step of a call that ends a program starts that limit again, and the longest
+   grace is part of it. *)
 let limited ~root connect =
   connected connect @@ fun client ->
   Eio.Switch.run (fun sw ->
@@ -1222,28 +1222,63 @@ let limited ~root connect =
         let client = connect sw in
         (client, first_session (fun () -> E.Client.capture client))
       in
-      let one = opened () and two = opened () and three = opened () in
-      let scope (mine, session) (theirs, _) enter () =
+      let one = opened () and two = opened () in
+      let three = opened () and four = opened () and five = opened () in
+      let cancelled (client, session) ?grace enter cleanup =
         match
-          E.Program.with_ mine ~session ~program:"/bin/cat" [] (fun _ ->
+          E.Program.with_ ?grace client ~session ~program:"/bin/cat" []
+            (fun _ ->
               Eio.Promise.resolve enter ();
-              Fun.protect Eio.Fiber.await_cancel ~finally:(fun () ->
-                  get (E.Client.close theirs)))
+              Fun.protect Eio.Fiber.await_cancel ~finally:cleanup)
         with
         | Ok () | Error _ -> failwith "scope ignored cancellation"
       in
+      let close (client, _) = get (E.Client.close client) in
       let crossed () =
         let first, enter_first = Eio.Promise.create () in
         let second, enter_second = Eio.Promise.create () in
+        let entered () =
+          Eio.Promise.await first;
+          Eio.Promise.await second
+        in
+        let before = Unix.gettimeofday () in
         Eio.Fiber.first
           (fun () ->
             Eio.Fiber.both
-              (scope one two enter_first)
-              (scope two one enter_second))
-          (fun () ->
-            Eio.Promise.await first;
-            Eio.Promise.await second)
+              (fun () -> cancelled one enter_first (fun () -> close two))
+              (fun () -> cancelled two enter_second (fun () -> close one)))
+          entered;
+        assert (Unix.gettimeofday () -. before < 6.)
       in
+      (* The cleanup of a cancelled scope takes longer than a close waits. A
+         close that began later gives up with the first. *)
+      let twice () =
+        let entered, enter = Eio.Promise.create () in
+        let ended, end_ = Eio.Promise.create () in
+        let closed_after seconds =
+          Eio_unix.sleep seconds;
+          close five;
+          Unix.gettimeofday ()
+        in
+        Eio.Fiber.both
+          (fun () ->
+            Eio.Fiber.first
+              (fun () ->
+                cancelled five enter (fun () ->
+                    Eio.Cancel.protect (fun () -> Eio.Promise.await ended)))
+              (fun () -> Eio.Promise.await entered))
+          (fun () ->
+            Eio.Promise.await entered;
+            let first, second =
+              Eio.Fiber.pair
+                (fun () -> closed_after 0.)
+                (fun () -> closed_after 3.)
+            in
+            Eio.Promise.resolve end_ ();
+            assert (second -. first < 1.5))
+      in
+      (* Beside a stop with a long grace, and a scope with a short one that the
+         close waits for as well. *)
       let stopped () =
         let client, session = three in
         let ready = Filename.concat root "ready" in
@@ -1255,18 +1290,60 @@ let limited ~root connect =
         while not (Sys.file_exists ready) do
           Eio_unix.sleep 0.01
         done;
-        Eio.Fiber.pair
-          (fun () -> E.Program.stop ~grace:4.5 program)
-          (fun () -> get (E.Client.close client))
+        let entered, enter = Eio.Promise.create () in
+        let ended, end_ = Eio.Promise.create () in
+        Eio.Fiber.both
+          (fun () ->
+            Eio.Fiber.first
+              (fun () ->
+                cancelled three ~grace:0.05 enter (fun () ->
+                    Eio.Cancel.protect (fun () ->
+                        ignore (Eio.Promise.await ended))))
+              (fun () -> Eio.Promise.await entered))
+          (fun () ->
+            Eio.Promise.await entered;
+            Eio.Fiber.both
+              (fun () ->
+                Eio.Promise.resolve end_ (E.Program.stop ~grace:4.5 program))
+              (fun () -> close three));
+        Eio.Promise.await ended
       in
-      let (), (exit, ()) = Eio.Fiber.pair crossed stopped in
+      (* The stand-in for tmux slows each look at a pane, and every stop looks
+         several times. Together they take longer than the limit of one. *)
+      let many = 32 in
+      let crowded () =
+        let client, session = four in
+        let programs =
+          List.init many (fun _ ->
+              get (E.Program.start client ~session ~program:"/bin/cat" []))
+        in
+        let before = Unix.gettimeofday () in
+        let exits, () =
+          Eio.Fiber.pair
+            (fun () -> Eio.Fiber.List.map E.Program.stop programs)
+            (fun () -> close four)
+        in
+        assert (Unix.gettimeofday () -. before > 4.2);
+        List.length (List.filter Result.is_ok exits)
+      in
+      let (), (exit, ended) =
+        Eio.Fiber.pair
+          (fun () -> Eio.Fiber.both crossed twice)
+          (fun () -> Eio.Fiber.pair stopped crowded)
+      in
       print_endline "cancelled scopes that close each other's client: both end";
-      report "stop beside a close, with a long grace" (get exit));
+      print_endline "a second close: ends with the first";
+      report "stop beside a close, with a long grace" (get exit);
+      Printf.printf "%d slow stops beside a close: %d exits\n%!" many ended);
   (* A close that gives up leaves the pane. *)
-  Iarray.to_list (Snapshot.panes (get (E.Client.capture client)))
-  |> List.tl
-  |> List.iter (fun pane ->
+  let left =
+    List.tl (Iarray.to_list (Snapshot.panes (get (E.Client.capture client))))
+  in
+  assert (List.length left <= 3);
+  List.iter
+    (fun pane ->
       get (E.Client.run client (Operations.kill_pane (Pane.target pane))))
+    left
 
 (* More scopes than the client admits commands, and all end together. *)
 let crowd client =
@@ -1276,22 +1353,21 @@ let crowd client =
     let started = Array.init (count + 1) (fun _ -> Eio.Promise.create ()) in
     let turn index = Eio.Promise.await (fst started.(index))
     and next index = Eio.Promise.resolve (snd started.(index)) () in
-    let results = Array.make count (Ok ()) in
     next 0;
     Eio.Fiber.first
       (fun () ->
         Eio.Fiber.all
           (List.init count (fun index () ->
                turn index;
-               results.(index) <-
-                 E.Program.with_ client ~session ~program:"/bin/cat" []
-                   (fun _ ->
-                     next (index + 1);
-                     if cancelled then Eio.Fiber.await_cancel () else turn count))))
+               get
+                 (E.Program.with_ client ~session ~program:"/bin/cat" []
+                    (fun _ ->
+                      next (index + 1);
+                      if cancelled then Eio.Fiber.await_cancel ()
+                      else turn count)))))
       (fun () ->
         turn count;
         if not cancelled then Eio.Fiber.await_cancel ());
-    Array.iter get results;
     Iarray.length (Snapshot.panes (get (E.Client.capture client))) - 1
   in
   Printf.printf "panes left by %d scopes that returned together: %d\n%!" count

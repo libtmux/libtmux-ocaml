@@ -14,7 +14,8 @@
      version in each [PID|VERSION=] identity reply. [LIBTMUX_STANDIN_HOLD]
      names a directory: the stand-in holds back a reply that names a new pane
      until the file [created] is there, and one that reports a running program
-     until the file [running] is. *)
+     until the file [running] is. [LIBTMUX_STANDIN_SLOW] is a number of
+     seconds: the stand-in passes every report of a program on that late. *)
 
 let append path line =
   let channel =
@@ -50,7 +51,12 @@ let hold_back directory line =
   | [ "0"; ""; ""; _; _; _; _; _ ] -> until "running"
   | _ -> ()
 
-let relay ~version ~hold real arguments =
+let slow_down seconds line =
+  match String.split_on_char '|' line with
+  | ("0" | "1") :: _ :: _ :: _ -> Unix.sleepf seconds
+  | _ -> ()
+
+let relay ~version ~hold ~slow real arguments =
   let reader, writer = Unix.pipe ~cloexec:true () in
   let child =
     Unix.create_process real (Array.of_list arguments) Unix.stdin writer
@@ -62,6 +68,7 @@ let relay ~version ~hold real arguments =
      while true do
        let line = input_line replies in
        Option.iter (fun directory -> hold_back directory line) hold;
+       Option.iter (fun seconds -> slow_down seconds line) slow;
        print_endline
          (Option.fold version ~none:line ~some:(fun version ->
               identity_as version line))
@@ -88,9 +95,12 @@ let () =
       in
       let arguments = (real :: config) @ arguments in
       let version = Sys.getenv_opt "LIBTMUX_STANDIN_VERSION"
-      and hold = Sys.getenv_opt "LIBTMUX_STANDIN_HOLD" in
-      if version <> None || hold <> None then
-        relay ~version ~hold real arguments;
+      and hold = Sys.getenv_opt "LIBTMUX_STANDIN_HOLD"
+      and slow =
+        Option.map float_of_string (Sys.getenv_opt "LIBTMUX_STANDIN_SLOW")
+      in
+      if version <> None || hold <> None || slow <> None then
+        relay ~version ~hold ~slow real arguments;
       Unix.execv real (Array.of_list arguments)
   | None, None ->
       prerr_endline "tmux_standin: set LIBTMUX_STANDIN_REPLY or _TMUX";

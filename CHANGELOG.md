@@ -18,8 +18,9 @@
   `Operations.program_state` builds. An exhaustive match on a view needs a case
   for it. (#24)
 - An Eio client whose switch ends, or that is closed, first waits for the
-  `Program` calls that are starting or ending a program, at most their longest
-  grace and eight exchange timeouts. (#24)
+  `Program` calls that are starting or ending a program. It gives up when none
+  of them gets further for their longest grace and eight exchange timeouts.
+  (#24)
 - The blocking client returns an error when it writes to a control client that
   has ended. Until now SIGPIPE ended the whole program by default. (#84)
 - `Exec` with a program and no arguments starts it through `/usr/bin/env`, or

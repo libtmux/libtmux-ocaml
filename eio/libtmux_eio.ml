@@ -147,6 +147,8 @@ module Lifetime = struct
     finish : unit Eio.Promise.u;
     mutable calls : call list;
     mutable draining : bool;
+    (* Counts the exchanges and the calls that ended. *)
+    mutable progress : int;
     changed : Eio.Condition.t;
   }
 
@@ -154,9 +156,13 @@ module Lifetime = struct
   let enclosing : call list Eio.Fiber.key = Eio.Fiber.create_key ()
   let finish t = Eio.Promise.resolve t.finish ()
 
+  let progress t =
+    t.progress <- t.progress + 1;
+    Eio.Condition.broadcast t.changed
+
   let enter t call phase =
     call.phase <- phase;
-    Eio.Condition.broadcast t.changed
+    progress t
 
   (* A function that was not cancelled may run for any time, so nothing waits
      for it. *)
@@ -166,26 +172,40 @@ module Lifetime = struct
     | Body context -> Option.is_some (Eio.Cancel.get_error context)
     | Closing -> false
 
+  (* Wait for the calls that are ending. Two scopes that close each other's
+     client would wait for ever, and a scope's own cleanup can take any time, so
+     give up once nothing has ended for as long as one call can take. Many calls
+     take turns, and together need longer than that. *)
+  let rec await_calls t =
+    match List.filter needed t.calls with
+    | [] -> ()
+    | calls ->
+        let limit =
+          List.fold_left (fun limit call -> Float.max limit call.limit) 0. calls
+        in
+        let seen = t.progress in
+        let moved =
+          Eio.Fiber.first
+            (fun () ->
+              while t.progress = seen do
+                Eio.Condition.await_no_mutex t.changed
+              done;
+              true)
+            (fun () ->
+              t.sleep limit;
+              false)
+        in
+        if moved then await_calls t
+
   (* Take no new commands but those that end a program, and wait for the calls
-     that are ending, except those that wait for this. Two scopes that close
-     each other's client would wait for ever, and a scope's own cleanup can take
-     any time, so the wait has a limit. *)
+     that are ending, except those that wait for this. *)
   let drain t =
     t.draining <- true;
     let around = Option.value (Eio.Fiber.get enclosing) ~default:[] in
     List.iter
       (fun call -> if List.memq call around then enter t call Closing)
       t.calls;
-    if List.exists needed t.calls then
-      let limit =
-        List.fold_left (fun limit call -> Float.max limit call.limit) 0. t.calls
-      in
-      Eio.Fiber.first
-        (fun () ->
-          while List.exists needed t.calls do
-            Eio.Condition.await_no_mutex t.changed
-          done)
-        (fun () -> t.sleep limit)
+    await_calls t
 
   let create ~sw ~mono_clock =
     Eio.Switch.check sw;
@@ -201,6 +221,7 @@ module Lifetime = struct
               finish;
               calls = [];
               draining = false;
+              progress = 0;
               changed = Eio.Condition.create ();
             }
           in
@@ -228,7 +249,7 @@ module Lifetime = struct
     Fun.protect
       ~finally:(fun () ->
         t.calls <- List.filter (( != ) call) t.calls;
-        Eio.Condition.broadcast t.changed)
+        progress t)
       (fun () -> f call)
 
   let run_body t call f =
@@ -299,7 +320,11 @@ module Client = struct
   let close t =
     protect (fun () ->
         C.owner t.engine.connection;
-        Eio.Cancel.protect (fun () -> Lifetime.drain t.lifetime);
+        Eio.Cancel.protect (fun () ->
+            Eio.Fiber.first
+              (fun () -> Lifetime.drain t.lifetime)
+              (* Another close, or a failure, was faster. *)
+              (fun () -> ignore (Eio.Promise.await t.closed)));
         Cleanup_internal.protect
           ~finally:(fun () ->
             Eio.Cancel.protect (fun () ->
@@ -428,6 +453,7 @@ module Client = struct
                     | Wait_for _ -> worker ~sw t (fun () -> Engine.run job)
                     | _ -> Engine.run job)
                 | Program _ -> Engine.run job);
+                Lifetime.progress t.lifetime;
                 if connection.closed then close_exn t else pump ()
             | None ->
                 Eio.Fiber.first
@@ -597,8 +623,9 @@ module Program = struct
         timeout = connection.timeout;
       }
 
-  (* Keep the client open until [f] has cleaned up. That takes at most [grace]
-     and six timeouts, behind one exchange under way. *)
+  (* Keep the client open until [f] has cleaned up. Without an exchange that
+     takes [grace] at most, and an exchange takes one timeout at most. The rest
+     of the limit is for what the function of a cancelled scope still does. *)
   let during ?(grace = 0.) (client : Client.t) f =
     protect (fun () ->
         C.owner client.engine.connection;

@@ -137,7 +137,9 @@ QUEUED = [
 # A close waits for the calls that end a program, up to a limit.
 LIMITED = [
     "cancelled scopes that close each other's client: both end",
+    "a second close: ends with the first",
     "stop beside a close, with a long grace: signal 9",
+    "32 slow stops beside a close: 32 exits",
 ]
 # More scopes than a client admits commands, all ending together.
 CROWD = [
@@ -292,6 +294,7 @@ def shared(
     *,
     hooks: dict[str, str] | None = None,
     held: bool = False,
+    slow: float | None = None,
     socket: str | None = None,
     timeout: float = 20,
 ) -> list[str]:
@@ -302,10 +305,13 @@ def shared(
     if held:
         environment["LIBTMUX_STANDIN_TMUX"] = fixture.binary
         environment["LIBTMUX_STANDIN_HOLD"] = fixture.directory.name
+    if slow:
+        environment["LIBTMUX_STANDIN_TMUX"] = fixture.binary
+        environment["LIBTMUX_STANDIN_SLOW"] = str(slow)
     result = subprocess.run(
         [
             str(peer),
-            str(standin) if held else fixture.binary,
+            str(standin) if held or slow else fixture.binary,
             socket or str(fixture.socket),
             backend,
             mode,
@@ -445,7 +451,14 @@ for binary in test_tmux_binaries():
                                 fixture, backend, "queued", QUEUED, hooks=SLOW_COMMAND
                             )
                             + shared(fixture, backend, "crowd", CROWD, timeout=60)
-                            + shared(fixture, backend, "limited", LIMITED, timeout=20)
+                            + shared(
+                                fixture,
+                                backend,
+                                "limited",
+                                LIMITED,
+                                slow=0.03,
+                                timeout=30,
+                            )
                         )
                         # The same daemon, reported as the newest release refused.
                         + refused(

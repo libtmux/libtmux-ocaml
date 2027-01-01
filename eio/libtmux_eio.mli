@@ -613,17 +613,18 @@ module Client : sig
       Reject new {!submit} and {!subscribe} calls as soon as closing starts, and
       withdraw the commands tmux was not yet sent. Then wait while the
       {!Program} calls that are starting or ending a program, or were cancelled,
-      end their program. The wait is at most the longest grace given to a
-      {!Program} call in progress and eight of the client's [timeout]s, and the
-      close then goes on. A call it gave up on can no longer reach tmux: its
-      pane stays, and its program too if it still ran. A close by the function
-      of {!Program.with_}, or by any fiber that function forked, does not wait
-      for that call. Concurrent calls await the same teardown result. Later
-      calls retain a teardown failure instead of treating the closed flag as
-      success. Each helper gets 200 ms of TERM grace, followed by KILL if needed
-      and reaping. Other fibers can run during that wait. The grace is per
-      helper; it does not bound scheduling, filesystem or uninterruptible kernel
-      work. No signal targets the daemon. tmux's [exit-unattached] and
+      end their program, however many there are. The close goes on when none of
+      them gets further for the longest grace given to a {!Program} call in
+      progress and eight of the client's [timeout]s: no exchange with tmux and
+      no call has ended in that time. A call it gave up on can no longer reach
+      tmux: its pane stays, and its program too if it still ran. A close by the
+      function of {!Program.with_}, or by any fiber that function forked, does
+      not wait for that call. Concurrent calls await the same teardown result.
+      Later calls retain a teardown failure instead of treating the closed flag
+      as success. Each helper gets 200 ms of TERM grace, followed by KILL if
+      needed and reaping. Other fibers can run during that wait. The grace is
+      per helper; it does not bound scheduling, filesystem or uninterruptible
+      kernel work. No signal targets the daemon. tmux's [exit-unattached] and
       [exit-empty] policies can end the daemon after its clients or sessions
       disappear. *)
 end
