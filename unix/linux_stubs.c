@@ -78,6 +78,28 @@ CAMLprim value libtmux_pidfd_send_signal(value fd, value kill) {
   return Val_unit;
 }
 
+/* Write to a pipe that does not block. A control client can end at any time,
+   and the SIGPIPE of a write to it would by default end the caller. The signal
+   goes to the thread that writes, so block it there and take it back, unless
+   one was pending before. */
+CAMLprim value libtmux_write(value fd, value text, value offset, value length) {
+  sigset_t broken, pending, before;
+  sigemptyset(&broken);
+  sigaddset(&broken, SIGPIPE);
+  pthread_sigmask(SIG_BLOCK, &broken, &before);
+  sigpending(&pending);
+  ssize_t count = write(Int_val(fd), String_val(text) + Long_val(offset),
+                        Long_val(length));
+  int error = errno;
+  if (count < 0 && error == EPIPE && !sigismember(&pending, SIGPIPE)) {
+    const struct timespec now = { 0 };
+    while (sigtimedwait(&broken, NULL, &now) < 0 && errno == EINTR) {}
+  }
+  pthread_sigmask(SIG_SETMASK, &before, NULL);
+  if (count < 0) caml_unix_error(error, "write", Nothing);
+  return Val_long(count);
+}
+
 CAMLprim value libtmux_inotify_watch(value path) {
   CAMLparam1(path);
   int fd = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);

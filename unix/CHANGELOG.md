@@ -11,6 +11,8 @@
   newer and returns `Error.Unsupported_version` on an older daemon. The screen
   can miss the end of the output of a program that exits right after writing
   it, on every tmux release measured (3.7 through 3.8). (#24)
+- Return an error when a control client has ended before a write to it. Until
+  now SIGPIPE ended the whole program by default. (#84)
 - Pause observed panes before releasing a stream lane so tmux 3.2 through 3.8
   do not abort when a subscription closes while its pane is still printing.
 - Preserve rendered-wait errors and cancellation when subscription cleanup

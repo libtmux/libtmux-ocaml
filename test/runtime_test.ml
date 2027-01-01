@@ -332,6 +332,24 @@ let coalesced_observation () =
     "coverage loss precedes recapture" (Some gap) event;
   Alcotest.(check int) "terminal event retained" 1 (Queue.length pending)
 
+(* By default SIGPIPE would end this process. *)
+let write_without_reader () =
+  let reader, writer = Unix.pipe ~cloexec:true () in
+  Fun.protect
+    ~finally:(fun () -> Unix.close writer)
+    (fun () ->
+      Alcotest.(check int)
+        "written" 2
+        (Libtmux_unix__Linux.write writer "abc" 1 2);
+      Unix.close reader;
+      let before = Unix.sigprocmask Unix.SIG_BLOCK [] in
+      (match Libtmux_unix__Linux.write writer "abc" 1 2 with
+      | _ -> Alcotest.fail "no reader, yet no error"
+      | exception Unix.Unix_error (Unix.EPIPE, "write", _) -> ());
+      Alcotest.(check bool)
+        "signals as before" true
+        (Unix.sigprocmask Unix.SIG_BLOCK [] = before && Unix.sigpending () = []))
+
 let program_exit_fields () =
   let module Encoding = Libtmux_unix__Command_encoding in
   let report fields =
@@ -522,6 +540,8 @@ let () =
             ready_deadline;
           Alcotest.test_case "high-descriptor readiness and deadline" `Quick
             high_descriptor_readiness;
+          Alcotest.test_case "write to a pipe without a reader" `Quick
+            write_without_reader;
           Alcotest.test_case "signal failure still attempts reaping" `Quick
             shutdown_failure_reaps;
           Alcotest.test_case "setup error survives a cleanup failure" `Quick

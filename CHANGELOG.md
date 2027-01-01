@@ -20,6 +20,8 @@
 - An Eio client whose switch ends, or that is closed, first waits for the
   `Program` calls that are starting or ending a program, at most their longest
   grace and eight exchange timeouts. (#24)
+- The blocking client returns an error when it writes to a control client that
+  has ended. Until now SIGPIPE ended the whole program by default. (#84)
 - `Exec` with a program and no arguments starts it through `/usr/bin/env`, or
   through `/bin/sh` when its name contains `=`, in every call that takes a
   `Spawn.t`. A shell can write to the program's screen, as bash does with a
