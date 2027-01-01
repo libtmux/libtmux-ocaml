@@ -987,12 +987,33 @@ let interrupted ~socket ~root connect =
              Eio.Promise.resolve enter (E.Program.pane program);
              Fun.protect Eio.Fiber.await_cancel ~finally:(fun () ->
                  get (E.Client.close client)))));
-  let id = Pane.Target.id (Eio.Promise.await entered) in
-  (match Snapshot.find_pane (get (E.Client.capture client)) id with
-  | Some pane ->
-      get (E.Client.run client (Operations.kill_pane (Pane.target pane)))
-  | None -> failwith "the pane is gone");
-  print_endline "closed in a cancelled scope: its pane stays"
+  let remove pane =
+    match
+      Snapshot.find_pane (get (E.Client.capture client)) (Pane.Target.id pane)
+    with
+    | Some pane ->
+        get (E.Client.run client (Operations.kill_pane (Pane.target pane)))
+    | None -> failwith "the pane is gone"
+  in
+  remove (Eio.Promise.await entered);
+  print_endline "closed in a cancelled scope: its pane stays";
+  (* The close takes the descriptors away that the wait watches. *)
+  Eio.Switch.run (fun sw ->
+      let other = connect sw in
+      let program =
+        get
+          (E.Program.start other ~session:(session other) ~program:"/bin/cat" [])
+      in
+      let exit, () =
+        Eio.Fiber.pair
+          (fun () -> E.Program.wait ~timeout:5. program)
+          (fun () ->
+            Eio_unix.sleep 0.1;
+            get (E.Client.close other))
+      in
+      assert (exit = Error Error.Closed);
+      remove (E.Program.pane program));
+  print_endline "wait beside a close: closed"
 
 (* An Eio caller cancelled while ten commands of others, which a hook of the
    daemon slows, wait ahead of its own. *)

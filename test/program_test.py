@@ -104,6 +104,7 @@ INTERRUPTED = [
     "scope cancelled: the program handled TERM",
     "stop cancelled during the grace: the program is gone",
     "closed in a cancelled scope: its pane stays",
+    "wait beside a close: closed",
 ]
 CREATED = {"after-new-window": "wait-for -S created"}
 # Callers that go away while slow commands of others are queued ahead of them.

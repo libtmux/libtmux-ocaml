@@ -546,15 +546,20 @@ module Program = struct
 
   let backend (client : Client.t) =
     let connection = client.engine.connection in
+    (* A close can close the descriptor under this fiber. Eio's posix loop
+       raises for that, and the next command then reports the close. *)
+    let readable fd () =
+      try Eio_unix.await_readable fd with
+      | Eio.Cancel.Cancelled _ as exn ->
+          Printexc.raise_with_backtrace exn (Printexc.get_raw_backtrace ())
+      | _ when client.closing -> ()
+    in
     let pause step ~read ~seconds =
       let pause () =
         Eio.Fiber.first
           (fun () -> client.sleep seconds)
           (fun () ->
-            Eio.Fiber.any
-              (List.map
-                 (fun fd () -> Eio_unix.await_readable fd)
-                 (connection.pidfd :: read)))
+            Eio.Fiber.any (List.map readable (connection.pidfd :: read)))
       in
       match step with
       | Runner.Removing -> Eio.Cancel.protect pause
