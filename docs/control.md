@@ -41,10 +41,11 @@ Captures, reads and subscriptions share the client's payload budget and process
 slots. The [capacity guide](streaming.md#plan-shared-capacity) shows their combined
 reservations and how to leave headroom for service operations.
 
-Eio `Client.close` rejects new commands and subscriptions as soon as it starts.
-Concurrent closes wait for one shared teardown, and a later close keeps an
-earlier failure, so a closed client does not prove its resources were released.
-Check the client's `Cleanup` report for secondary failures.
+Eio `Client.close` rejects new commands and subscriptions as soon as it starts,
+then waits for `Program` calls that are starting or ending a program. Concurrent
+closes wait for one shared teardown, and a later close keeps an earlier failure,
+so a closed client does not prove its resources were released. Check the
+client's `Cleanup` report for secondary failures.
 
 The [complete recovery example](recovery.md) cancels an active waiter, awaits
 the same retained operation and checks server state before its next mutation.
@@ -130,13 +131,17 @@ Connect with a longer `timeout` before you start such a program.
 - `Program.stop` sends TERM, then KILL after a grace period, returns how the
   program ended and removes its pane. The session and its other windows stay.
 - `Program.with_` starts a program, runs a function on it and stops it on
-  every exit of that function.
+  every exit of that function. That needs the client: if it closed while the
+  function still ran, or a failed exchange closed it, the program runs on and
+  its pane stays.
 
 Cancelling the fiber of an Eio `start`, `stop` or `with_` ends the program and
 removes its pane before the cancellation is raised. A start whose window tmux
 was not yet asked for only ends. The cleanup needs no free command slot and
 goes ahead of the client's queue, in at most four exchanges, each bounded by
-the exchange timeout; `with_` gives the program its grace period first.
+the exchange timeout; `with_` gives the program its grace period first. The
+client stays open for these calls when its switch ends or another fiber closes
+it. A program that `start` returned runs on when the client closes.
 
 Another client can respawn the program's pane. The pane then belongs to the
 process that client started: `wait`, `screen`, `stop` and `with_` return

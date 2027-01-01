@@ -75,13 +75,21 @@ EMPTIED = [
 # A hook that blocks the queue tmux runs event hooks in.
 SLOW_HOOK = {"window-linked": "run-shell 'sleep 0.05'"}
 HOOKED = ["beside a slow hook: exited 7, stopped: exited 7"] * 10
-# Callers of the Eio client that go away.
+# Callers of the Eio client that go away: alone, with the client's switch, and
+# with it while another fiber closes the client.
 INTERRUPTED = [
-    "start cancelled before the program: nothing is left",
-    "start cancelled after it: the program is gone",
-    "scope cancelled: the program is gone",
+    line
+    for how in ["", " with its client", " beside a close"]
+    for line in [
+        f"start cancelled{how} before the program: nothing is left",
+        f"start cancelled{how} after it: the program is gone",
+        f"scope cancelled{how}: the program is gone",
+    ]
+] + [
+    "start beside a close: nothing is left",
     "scope cancelled: the program handled TERM",
     "stop cancelled during the grace: the program is gone",
+    "closed in a cancelled scope: its pane stays",
 ]
 CREATED = {"after-new-window": "wait-for -S created"}
 # Callers that go away while slow commands of others are queued ahead of them.

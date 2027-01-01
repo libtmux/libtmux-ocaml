@@ -429,19 +429,24 @@ let unix ?timeout ~binary endpoint f =
     ~finally:(fun () -> get (U.Client.close client))
     (fun () -> f client)
 
-let eio ?timeout ~binary endpoint f =
+let connecting ?timeout ~binary endpoint f =
   Eio_main.run (fun env ->
-      Eio.Switch.run (fun sw ->
-          let client =
-            get
-              (E.Client.connect ?timeout ~sw ~binary
-                 ~process_mgr:(Eio.Stdenv.process_mgr env)
-                 ~mono_clock:(Eio.Stdenv.mono_clock env)
-                 endpoint)
-          in
-          Fun.protect
-            ~finally:(fun () -> get (E.Client.close client))
-            (fun () -> f client)))
+      f (fun sw ->
+          get
+            (E.Client.connect ?timeout ~sw ~binary
+               ~process_mgr:(Eio.Stdenv.process_mgr env)
+               ~mono_clock:(Eio.Stdenv.mono_clock env)
+               endpoint)))
+
+let connected connect f =
+  Eio.Switch.run (fun sw ->
+      let client = connect sw in
+      Fun.protect
+        ~finally:(fun () -> get (E.Client.close client))
+        (fun () -> f client))
+
+let eio ?timeout ~binary endpoint f =
+  connecting ?timeout ~binary endpoint (fun connect -> connected connect f)
 
 (* A daemon older than the first release that runs a program: every call that
    starts one or reads one's exit must refuse it. *)
@@ -696,11 +701,15 @@ let hooked backend =
     print_endline ("beside a slow hook: " ^ waited ^ ", stopped: " ^ stopped)
   done
 
+exception Sibling
+
 (* An Eio caller that goes away while tmux creates the window or starts the
    program, whose replies the stand-in for tmux holds back, and during a stop's
-   grace or in a scope. The program ignores the hangup and TERM. *)
-let interrupted ~socket ~root client =
-  let session = first_session (fun () -> E.Client.capture client) in
+   grace or in a scope. It is cancelled alone, or with the switch that holds its
+   client. The program ignores the hangup and TERM. *)
+let interrupted ~socket ~root connect =
+  connected connect @@ fun client ->
+  let session client = first_session (fun () -> E.Client.capture client) in
   let tmux = Sys.getenv "LIBTMUX_STANDIN_TMUX" in
   (* Apart from the client, which takes nothing else up during a held reply. *)
   let tmux_wait arguments =
@@ -737,7 +746,9 @@ let interrupted ~socket ~root client =
     ]
   in
   let stubborn = arguments ~on_term:":" in
-  let start = E.Program.start client ~session ~program:"/bin/sh" in
+  let start client =
+    E.Program.start client ~session:(session client) ~program:"/bin/sh"
+  in
   let removed () =
     assert (Iarray.length (Snapshot.panes (get (E.Client.capture client))) = 1)
   in
@@ -746,54 +757,113 @@ let interrupted ~socket ~root client =
     gone (int_of_string (String.trim pid));
     Sys.remove own
   in
-  let cancel_start ~on ~until =
+  (* Cancel [f] at a moment it chooses, then let a held reply through. *)
+  let alone ~until ~cancelled f =
+    Eio.Fiber.first
+      (fun () -> f client)
+      (fun () ->
+        until ();
+        cancelled ())
+  in
+  let with_client ~until ~cancelled f =
+    match
+      Eio.Switch.run (fun sw ->
+          let client = connect sw in
+          Eio.Fiber.fork ~sw (fun () ->
+              until ();
+              cancelled ();
+              raise Sibling);
+          f client)
+    with
+    | () -> failwith "the switch did not fail"
+    | exception Sibling -> ()
+  in
+  let with_closed_client ~until ~cancelled f =
+    with_client ~until ~cancelled (fun client ->
+        Eio.Fiber.both
+          (fun () ->
+            Fun.protect Eio.Fiber.await_cancel ~finally:(fun () ->
+                get (E.Client.close client)))
+          (fun () -> f client))
+  in
+  let cancel_start how ~on ~until =
     let held = Filename.concat root on in
     let cancelled, cancel = Eio.Promise.create () in
     Eio.Fiber.both
       (fun () ->
-        Eio.Fiber.first
-          (fun () ->
-            match start stubborn with
+        how ~until ~cancelled:(Eio.Promise.resolve cancel) (fun client ->
+            match start client stubborn with
             | Ok _ -> failwith "start ignored cancellation"
-            | Error error -> failwith (Format.asprintf "%a" Error.pp error))
-          (fun () ->
-            until ();
-            Eio.Promise.resolve cancel ()))
+            | Error error -> failwith (Format.asprintf "%a" Error.pp error)))
       (fun () ->
         Eio.Promise.await cancelled;
         Eio_unix.sleep 0.1;
         close_out (open_out held));
     removed ()
   in
-  let cancel_scope ?grace arguments =
+  let cancel_scope how ?grace arguments =
     let entered, enter = Eio.Promise.create () in
-    Eio.Fiber.first
-      (fun () ->
+    how
+      ~until:(fun () -> Eio.Promise.await entered)
+      ~cancelled:ignore
+      (fun client ->
         match
-          E.Program.with_ ?grace client ~session ~program:"/bin/sh" arguments
-            (fun _ ->
+          E.Program.with_ ?grace client ~session:(session client)
+            ~program:"/bin/sh" arguments (fun _ ->
               running ();
               Eio.Promise.resolve enter ();
-              Eio.Fiber.await_cancel ())
+              (* The scope has a cleanup of its own, and the client waits. *)
+              Fun.protect Eio.Fiber.await_cancel ~finally:(fun () ->
+                  Eio.Cancel.protect (fun () -> Eio_unix.sleep 0.1)))
         with
-        | Ok () | Error _ -> failwith "scope ignored cancellation")
-      (fun () -> Eio.Promise.await entered);
+        | Ok () | Error _ -> failwith "scope ignored cancellation");
     removed ()
   in
-  cancel_start ~on:"created" ~until:(fun () -> wait_for "created");
-  assert (not (Sys.file_exists own));
-  print_endline "start cancelled before the program: nothing is left";
-  cancel_start ~on:"running" ~until:running;
-  ended ();
-  print_endline "start cancelled after it: the program is gone";
-  cancel_scope stubborn;
-  ended ();
-  print_endline "scope cancelled: the program is gone";
-  cancel_scope ~grace:5. (arguments ~on_term:"rm \"$3\"; exit 0");
+  List.iter
+    (fun (how, label) ->
+      cancel_start how ~on:"created" ~until:(fun () -> wait_for "created");
+      assert (not (Sys.file_exists own));
+      print_endline
+        ("start cancelled" ^ label ^ " before the program: nothing is left");
+      cancel_start how ~on:"running" ~until:running;
+      ended ();
+      print_endline
+        ("start cancelled" ^ label ^ " after it: the program is gone");
+      cancel_scope how stubborn;
+      ended ();
+      print_endline ("scope cancelled" ^ label ^ ": the program is gone");
+      List.iter
+        (fun name -> Sys.remove (Filename.concat root name))
+        [ "created"; "running" ])
+    [
+      (alone, "");
+      (with_client, " with its client");
+      (with_closed_client, " beside a close");
+    ];
+  (* Nobody is cancelled here: the close ends the start. *)
+  Eio.Switch.run (fun sw ->
+      let other = connect sw in
+      Eio.Fiber.all
+        [
+          (fun () ->
+            match start other stubborn with
+            | Error Error.Closed -> ()
+            | Error error -> failwith (Format.asprintf "%a" Error.pp error)
+            | Ok _ -> failwith "start ignored the close");
+          (fun () ->
+            wait_for "created";
+            Eio.Fiber.both
+              (fun () -> get (E.Client.close other))
+              (fun () -> close_out (open_out (Filename.concat root "created"))));
+        ]);
+  removed ();
+  print_endline "start beside a close: nothing is left";
+  close_out (open_out (Filename.concat root "running"));
+  cancel_scope alone ~grace:5. (arguments ~on_term:"rm \"$3\"; exit 0");
   assert (not (Sys.file_exists own));
   print_endline "scope cancelled: the program handled TERM";
   let program =
-    get (start (arguments ~on_term:"\"$1\" -S \"$2\" wait-for -S asked"))
+    get (start client (arguments ~on_term:"\"$1\" -S \"$2\" wait-for -S asked"))
   in
   running ();
   Eio.Fiber.first
@@ -804,7 +874,25 @@ let interrupted ~socket ~root client =
   removed ();
   ended ();
   assert (E.Program.stop program = Error Error.Closed);
-  print_endline "stop cancelled during the grace: the program is gone"
+  print_endline "stop cancelled during the grace: the program is gone";
+  (* A close does not wait for the scope it is called in. *)
+  let entered, enter = Eio.Promise.create () in
+  with_client
+    ~until:(fun () -> Eio.Promise.await entered)
+    ~cancelled:ignore
+    (fun client ->
+      ignore
+        (E.Program.with_ client ~session:(session client) ~program:"/bin/cat" []
+           (fun program ->
+             Eio.Promise.resolve enter (E.Program.pane program);
+             Fun.protect Eio.Fiber.await_cancel ~finally:(fun () ->
+                 get (E.Client.close client)))));
+  let id = Pane.Target.id (Eio.Promise.await entered) in
+  (match Snapshot.find_pane (get (E.Client.capture client)) id with
+  | Some pane ->
+      get (E.Client.run client (Operations.kill_pane (Pane.target pane)))
+  | None -> failwith "the pane is gone");
+  print_endline "closed in a cancelled scope: its pane stays"
 
 (* An Eio caller cancelled while ten commands of others, which a hook of the
    daemon slows, wait ahead of its own. *)
@@ -923,7 +1011,7 @@ let () =
             ~state:(E.Client.program_state client))
   | "unix", "raced" -> raced ~binary ~socket
   | "eio", "interrupted" ->
-      eio ~timeout:5. ~binary endpoint (interrupted ~socket ~root)
+      connecting ~timeout:5. ~binary endpoint (interrupted ~socket ~root)
   | "eio", "queued" -> eio ~binary endpoint queued
   | "eio", "crowd" -> eio ~binary endpoint crowd
   | "unix", _ ->

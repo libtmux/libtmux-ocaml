@@ -123,9 +123,111 @@ module Subscription = struct
         next ~timeout sub)
 end
 
+(* The switch a client runs on. It ends when the client closes or the caller's
+   switch ends, but not before the program calls that still need the client to
+   end a program. *)
+module Lifetime = struct
+  type phase =
+    (* The call starts or ends its program. *)
+    | Working
+    (* The caller's function runs, in this context. *)
+    | Body of Eio.Cancel.t
+    (* That function closes the client. *)
+    | Closing
+
+  type call = { mutable phase : phase }
+
+  type t = {
+    switch : Eio.Switch.t;
+    finish : unit Eio.Promise.u;
+    mutable calls : call list;
+    mutable draining : bool;
+    changed : Eio.Condition.t;
+  }
+
+  (* The calls whose function the fiber runs in. *)
+  let enclosing : call list Eio.Fiber.key = Eio.Fiber.create_key ()
+  let finish t = Eio.Promise.resolve t.finish ()
+
+  let enter t call phase =
+    call.phase <- phase;
+    Eio.Condition.broadcast t.changed
+
+  (* A function that was not cancelled may run for any time, so nothing waits
+     for it. *)
+  let needed call =
+    match call.phase with
+    | Working -> true
+    | Body context -> Option.is_some (Eio.Cancel.get_error context)
+    | Closing -> false
+
+  (* Take no new commands but those that end a program, and wait for the calls
+     that are ending, except those that wait for this. *)
+  let drain t =
+    t.draining <- true;
+    let around = Option.value (Eio.Fiber.get enclosing) ~default:[] in
+    List.iter
+      (fun call -> if List.memq call around then enter t call Closing)
+      t.calls;
+    while List.exists needed t.calls do
+      Eio.Condition.await_no_mutex t.changed
+    done
+
+  let create ~sw =
+    Eio.Switch.check sw;
+    let opened, publish = Eio.Promise.create () in
+    let finished, finish = Eio.Promise.create () in
+    let ended, end_ = Eio.Promise.create () in
+    let run () =
+      Eio.Switch.run (fun switch ->
+          let t =
+            {
+              switch;
+              finish;
+              calls = [];
+              draining = false;
+              changed = Eio.Condition.create ();
+            }
+          in
+          Eio.Promise.resolve publish t;
+          Eio.Fiber.first
+            (fun () -> Eio.Promise.await finished)
+            (fun () ->
+              Eio.Promise.await ended;
+              drain t))
+    in
+    Eio.Fiber.fork_daemon ~sw (fun () ->
+        (try
+           Eio.Fiber.both
+             (fun () -> Eio.Cancel.protect run)
+             (fun () ->
+               try Eio.Promise.await finished
+               with Eio.Cancel.Cancelled _ -> Eio.Promise.resolve end_ ())
+         with Eio.Cancel.Cancelled _ -> ());
+        `Stop_daemon);
+    Eio.Promise.await opened
+
+  let during t f =
+    let call = { phase = Working } in
+    t.calls <- call :: t.calls;
+    Fun.protect
+      ~finally:(fun () ->
+        t.calls <- List.filter (( != ) call) t.calls;
+        Eio.Condition.broadcast t.changed)
+      (fun () -> f call)
+
+  let run_body t call f =
+    let outer = Option.value (Eio.Fiber.get enclosing) ~default:[] in
+    Eio.Fiber.with_binding enclosing (call :: outer) (fun () ->
+        Eio.Cancel.sub (fun context ->
+            enter t call (Body context);
+            Fun.protect ~finally:(fun () -> enter t call Working) f))
+end
+
 module Client = struct
   type t = {
     engine : Engine.t;
+    lifetime : Lifetime.t;
     changed : Eio.Condition.t;
     streams : Streaming.t;
     pending_streams : Streaming.lane Queue.t;
@@ -175,12 +277,14 @@ module Client = struct
               Ok ()
             with exn -> Error (exn, Printexc.get_raw_backtrace ())
           in
-          Eio.Promise.resolve t.finish_close result);
+          Eio.Promise.resolve t.finish_close result;
+          Lifetime.finish t.lifetime);
         Cleanup_internal.get (Eio.Promise.await t.closed))
 
   let close t =
     protect (fun () ->
         C.owner t.engine.connection;
+        Eio.Cancel.protect (fun () -> Lifetime.drain t.lifetime);
         Cleanup_internal.protect
           ~finally:(fun () ->
             Eio.Cancel.protect (fun () ->
@@ -193,9 +297,9 @@ module Client = struct
   let source t = t.engine.connection.source
   let version t = t.engine.connection.version
 
-  let check_admission t =
+  let check_admission ?(slot = true) t =
     C.owner t.engine.connection;
-    if t.closing then Io.fail Error.Closed
+    if t.closing || (slot && t.lifetime.draining) then Io.fail Error.Closed
 
   let worker ~sw t f =
     Eio.Fiber.fork_daemon ~sw (fun () ->
@@ -234,7 +338,8 @@ module Client = struct
             (Error.Disconnected "unexpected data on idle primary connection")
     done
 
-  let of_connection ~sw ~mono_clock connection =
+  let of_connection (lifetime : Lifetime.t) ~mono_clock connection =
+    let sw = lifetime.switch in
     let changed = Eio.Condition.create () in
     let closed, finish_close = Eio.Promise.create () in
     let t =
@@ -243,6 +348,7 @@ module Client = struct
           Engine.create
             ~changed:(fun () -> Eio.Condition.broadcast changed)
             connection;
+        lifetime;
         changed;
         streams =
           Streaming.create
@@ -331,19 +437,31 @@ module Client = struct
         | Error error -> close_exn ~cause:error t);
     t
 
+  (* [connect] returns a connection, and what else it learnt. *)
+  let establish ~cleanup ~sw ~process_mgr ~mono_clock connect =
+    let lifetime = Lifetime.create ~sw in
+    match
+      connect
+        ~io:
+          (Runtime.create ~cleanup ~sw:lifetime.switch ~process_mgr ~mono_clock)
+    with
+    | connection, learnt ->
+        (of_connection lifetime ~mono_clock connection, learnt)
+    | exception exn ->
+        let bt = Printexc.get_raw_backtrace () in
+        Lifetime.finish lifetime;
+        Printexc.raise_with_backtrace exn bt
+
   let connect ?(cleanup = Cleanup.create ()) ?(binary = "tmux") ?timeout ~sw
       ~process_mgr ~mono_clock endpoint =
     protect (fun () ->
-        let connection =
-          C.connect ?timeout
-            ~io:(Runtime.create ~cleanup ~sw ~process_mgr ~mono_clock)
-            ~binary endpoint
-        in
-        of_connection ~sw ~mono_clock connection)
+        fst
+          (establish ~cleanup ~sw ~process_mgr ~mono_clock (fun ~io ->
+               (C.connect ?timeout ~io ~binary endpoint, ()))))
 
   let submit_request ?slot t request =
     protect (fun () ->
-        check_admission t;
+        check_admission ?slot t;
         let inner = Engine.submit ?slot t.engine request in
         Operation.{ inner; changed = t.changed })
 
@@ -452,8 +570,14 @@ module Program = struct
         timeout = connection.timeout;
       }
 
-  let start ?cwd ?environment client ~session ~program args =
+  (* Keep the client open until [f] has cleaned up. *)
+  let during (client : Client.t) f =
     protect (fun () ->
+        C.owner client.engine.connection;
+        Lifetime.during client.lifetime f)
+
+  let start ?cwd ?environment client ~session ~program args =
+    during client (fun _ ->
         {
           client;
           owned =
@@ -471,13 +595,15 @@ module Program = struct
     protect (fun () -> Runner.screen (backend t.client) ?scratch_dir t.owned)
 
   let stop ?(grace = Io.shutdown_grace) t =
-    protect (fun () -> Runner.stop (backend t.client) ~grace t.owned)
+    during t.client (fun _ -> Runner.stop (backend t.client) ~grace t.owned)
 
   let with_ ?cwd ?environment ?(grace = Io.shutdown_grace) client ~session
       ~program args f =
-    protect (fun () ->
+    during client (fun call ->
         Runner.with_ (backend client) ?cwd ?environment ~grace ~session ~program
-          args (fun owned -> f { client; owned }))
+          args (fun owned ->
+            Lifetime.run_body client.lifetime call (fun () ->
+                f { client; owned })))
 end
 
 module Workspace = struct
@@ -562,15 +688,12 @@ module Workspace = struct
               Iarray.get (Libtmux_workspace.Config.windows config) 0
             in
             let width, height = Libtmux_workspace.Config.dimensions config in
-            let connection, created =
-              Libtmux_unix__Bootstrap.start receipt ?timeout ?config_file
-                ~io:(Runtime.create ~cleanup ~sw ~process_mgr ~mono_clock)
-                ~binary ~endpoint:(P.endpoint plan)
-                ~name:(Libtmux_workspace.Config.session config)
-                ~window_name:first.name ~spawn:(List.hd first.panes).spawn
-                ~width ~height ()
-            in
-            (Client.of_connection ~sw ~mono_clock connection, created))
+            Client.establish ~cleanup ~sw ~process_mgr ~mono_clock (fun ~io ->
+                Libtmux_unix__Bootstrap.start receipt ?timeout ?config_file ~io
+                  ~binary ~endpoint:(P.endpoint plan)
+                  ~name:(Libtmux_workspace.Config.session config)
+                  ~window_name:first.name ~spawn:(List.hd first.panes).spawn
+                  ~width ~height ()))
       in
       create ~owned:true ~bootstrap
         ~sleep:(fun duration -> Eio.Time.Mono.sleep mono_clock duration)

@@ -145,7 +145,8 @@ module Client : sig
       {!Libtmux.Endpoint.named_socket} for an explicit socket. Requires pidfd
       support. Default exchange timeout: one second. All client calls belong to
       the connecting OCaml domain. Initial and auxiliary attachments suppress
-      tmux's [update-environment] behavior. *)
+      tmux's [update-environment] behavior. The client closes when [sw] ends, as
+      {!close} does. *)
 
   val cleanup : t -> Cleanup.t
   (** Read the supplied report or the client's fresh default without I/O.
@@ -609,14 +610,17 @@ module Client : sig
 
   val close : t -> (unit, Libtmux.Error.t) result
   (** Retire the generation and close owned control clients and descriptors.
-      Reject new {!submit} and {!subscribe} calls as soon as closing starts.
-      Concurrent calls await the same teardown result. Later calls retain a
-      teardown failure instead of treating the closed flag as success. Each
-      helper gets 200 ms of TERM grace, followed by KILL if needed and reaping.
-      Other fibers can run during that wait. The grace is per helper; it does
-      not bound scheduling, filesystem or uninterruptible kernel work. No signal
-      targets the daemon. tmux's [exit-unattached] and [exit-empty] policies can
-      end the daemon after its clients or sessions disappear. *)
+      Reject new {!submit} and {!subscribe} calls as soon as closing starts, and
+      first wait for the {!Program} calls that are starting or ending a program
+      or were cancelled: each ends its program, {!Program.stop} and
+      {!Program.with_} within the grace they were given. Concurrent calls await
+      the same teardown result. Later calls retain a teardown failure instead of
+      treating the closed flag as success. Each helper gets 200 ms of TERM
+      grace, followed by KILL if needed and reaping. Other fibers can run during
+      that wait. The grace is per helper; it does not bound scheduling,
+      filesystem or uninterruptible kernel work. No signal targets the daemon.
+      tmux's [exit-unattached] and [exit-empty] policies can end the daemon
+      after its clients or sessions disappear. *)
 end
 
 (** Programs a client starts and owns to the end: start one from an executable
@@ -657,7 +661,8 @@ end
     screen can show another client's text.
 
     Cancelling {!Program.start}, {!Program.stop} or {!Program.with_} ends the
-    program and removes its pane before the cancellation is raised. A
+    program and removes its pane before the cancellation is raised. The client
+    stays open for that when its switch ends or another fiber closes it. A
     {!Program.start} whose window tmux was not yet asked for only ends. The
     cleanup takes no command slot and goes ahead of the client's queue, behind
     one command already under way and the cleanup of other cancelled calls. It
@@ -691,9 +696,10 @@ module Program : sig
 
       The pane is created first and told to keep its exit, and only then is the
       program started in it, so a program that exits at once is still observed.
-      An invalid program, directory or environment, or a NUL byte in an
-      argument, returns {!Libtmux.Error.Invalid_input}. More than 4096
-      arguments, more than 256 environment entries or a command over 1 MiB
+      A program that {!start} returned is the caller's to {!stop}: it runs on
+      when the client closes. An invalid program, directory or environment, or a
+      NUL byte in an argument, returns {!Libtmux.Error.Invalid_input}. More than
+      4096 arguments, more than 256 environment entries or a command over 1 MiB
       returns {!Libtmux.Error.Capacity}, and a daemon older than tmux 3.7
       returns {!Libtmux.Error.Unsupported_version}. None of these creates a
       window. tmux can take longer than the client's [timeout] to read a command
@@ -782,7 +788,9 @@ module Program : sig
       pane as {!stop} does, on every exit of [f], including an exception or Eio
       cancellation. An exception from [f] propagates after that cleanup, and a
       cleanup failure never replaces it. When [f] returns, a cleanup failure is
-      the result. *)
+      the result. The cleanup needs the client: if that closed while [f] still
+      ran and was not cancelled, or [f] or a failed exchange closed it, the
+      program runs on and its pane stays. *)
 end
 
 (** Apply workspace plans through Eio while retaining journals across caller

@@ -17,6 +17,8 @@
 - Breaking: `Command.view` gains `Program_state`, the command
   `Operations.program_state` builds. An exhaustive match on a view needs a case
   for it. (#24)
+- An Eio client whose switch ends, or that is closed, first waits for the
+  `Program` calls that are starting or ending a program. (#24)
 - `Exec` with a program and no arguments starts it through `/usr/bin/env`, or
   through `/bin/sh` when its name contains `=`, in every call that takes a
   `Spawn.t`. Where `/bin/sh` is bash, the shell could write a locale warning on

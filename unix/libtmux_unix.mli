@@ -970,9 +970,10 @@ module Program : sig
 
       The pane is created first and told to keep its exit, and only then is the
       program started in it, so a program that exits at once is still observed.
-      An invalid program, directory or environment, or a NUL byte in an
-      argument, returns {!Libtmux.Error.Invalid_input}. More than 4096
-      arguments, more than 256 environment entries or a command over 1 MiB
+      A program that {!start} returned is the caller's to {!stop}: it runs on
+      when the client closes. An invalid program, directory or environment, or a
+      NUL byte in an argument, returns {!Libtmux.Error.Invalid_input}. More than
+      4096 arguments, more than 256 environment entries or a command over 1 MiB
       returns {!Libtmux.Error.Capacity}, and a daemon older than tmux 3.7
       returns {!Libtmux.Error.Unsupported_version}. None of these creates a
       window. tmux can take longer than the client's [timeout] to read a command
@@ -1058,7 +1059,9 @@ module Program : sig
   (** {!start} a program, run [f] on it, then end the program and remove its
       pane as {!stop} does, on every exit of [f], including an exception. An
       exception from [f] propagates after that cleanup, and a cleanup failure
-      never replaces it. When [f] returns, a cleanup failure is the result. *)
+      never replaces it. When [f] returns, a cleanup failure is the result. The
+      cleanup needs the client: if [f] closed it, or a failed exchange did, the
+      program runs on and its pane stays. *)
 end
 
 (** Apply validated plans with blocking I/O and scoped cancellation tokens.
