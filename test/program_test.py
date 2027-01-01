@@ -62,9 +62,10 @@ RACED = [
     "that stop too: exited 7",
     "start cancelled past a cut reply: the program is gone",
     "a pane without a terminal: respawned",
-    "that stop as well: signal 15",
+    "a pane without a terminal, stop: respawned",
     "a terminal that stays open: exited 7",
     "a pane that goes meanwhile: exited 7",
+    "a pane that goes after the exit: exited 0",
     "16000 bytes, start command compared: exited 0",
     "17000 bytes, start command not compared: exited 0",
 ]
@@ -82,7 +83,6 @@ SLOW_HOOK = dict.fromkeys(
 HOOKED = [
     *["beside a slow hook: exited 7, stopped: exited 7"] * 10,
     "running, replaced, wait: respawned, screen: respawned, stop: respawned",
-    "ended, replaced, wait: respawned, screen: respawned, stop: respawned",
 ]
 # Callers of the Eio client that go away: alone, with the client's switch, and
 # with it while another fiber closes the client.
@@ -132,7 +132,10 @@ RESPAWNED = [
     "respawned, wait: respawned",
     "respawned, screen: respawned",
     "respawned, stop: respawned",
-    "respawned: the other process runs on",
+    "respawned, asked again, wait: respawned",
+    "respawned, asked again, screen: respawned",
+    "respawned, asked again, stop: respawned",
+    "respawned: the other process was left alone",
     "respawned and ended, wait: respawned",
     "respawned and ended, stop: respawned",
     "same command again, wait: respawned",
@@ -147,7 +150,7 @@ RESPAWNED = [
     "ended before it, stop: respawned",
     "ended before it, wait again: exited 7",
     "ended before it: the other process runs on",
-    "ended before it, stop without a pane: exited 7",
+    "ended before it, stop without a pane: respawned",
     "outlives its pane, stop: respawned",
     "outlives its pane: the other process runs on",
     "closed its terminal, stop: signal 15",

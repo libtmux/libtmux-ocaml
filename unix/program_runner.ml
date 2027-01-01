@@ -49,7 +49,11 @@ type t = {
   mutable identity : identity option;
   (* The program's process, while its exit is not known. *)
   mutable process : Connection.held option;
+  (* The exit tmux reported last, and the one a caller was given. *)
+  mutable reported : Program.exit option;
   mutable exit : Program.exit option;
+  (* Another client respawned the pane. Later reports can hide that again. *)
+  mutable replaced : bool;
   mutable removed : bool;
 }
 
@@ -102,23 +106,35 @@ let pid (Program.Running { pid } | Ended { pid; _ }) = pid
 (* What tmux reports for the program. The state of a process another client
    started in the pane is an error, never the program's state. A missing
    process ID says nothing: tmux 3.8 reports none once the terminal is closed. *)
-let state backend t =
-  match t.identity with
-  | None -> (read backend ~start_command:false t.created.pane).state
-  | Some known ->
-      let Command_encoding.{ state; start_command; emptied } =
-        read backend ~start_command:(known.start_command <> None) t.created.pane
-      in
-      let pid = pid state in
-      if
-        emptied
+let report backend ?after t =
+  let check_replaced () =
+    if t.replaced then
+      fail
+        (Error.Respawned
+           { pane = Pane.Id.to_string (Pane.Target.id t.created.pane) })
+  in
+  check_replaced ();
+  let asked =
+    match t.identity with
+    | Some { start_command = Some _; _ } -> true
+    | Some _ | None -> false
+  in
+  let report = read backend ?after ~start_command:asked t.created.pane in
+  Option.iter
+    (fun known ->
+      let pid = pid report.state in
+      t.replaced <-
+        report.emptied
         || (pid <> None && pid <> known.pid)
-        || start_command <> known.start_command
-      then
-        fail
-          (Error.Respawned
-             { pane = Pane.Id.to_string (Pane.Target.id t.created.pane) });
-      state
+        || report.start_command <> known.start_command)
+    t.identity;
+  check_replaced ();
+  (match report.state with
+  | Ended { exit; _ } -> t.reported <- Some exit
+  | Running _ -> ());
+  report
+
+let state backend t = (report backend t).state
 
 let let_go backend t =
   Option.iter backend.let_go t.process;
@@ -213,7 +229,15 @@ let start backend ?cwd ?environment ~session ~program args =
       (Operations.create_window ~spawn:(placeholder ~seconds) session)
   in
   let t =
-    { created; identity = None; process = None; exit = None; removed = false }
+    {
+      created;
+      identity = None;
+      process = None;
+      reported = None;
+      exit = None;
+      replaced = false;
+      removed = false;
+    }
   in
   let scope = Options.Pane created.pane in
   let set name value = run backend (Operations.set_option scope ~name value) in
@@ -294,17 +318,19 @@ let exited backend t ~deadline =
   | Some exit -> exit
   | None -> (
       live t;
+      let known exit =
+        t.exit <- Some exit;
+        let_go backend t;
+        exit
+      in
       match await_exit backend t ~deadline with
-      | exit ->
-          t.exit <- Some exit;
-          let_go backend t;
-          exit
+      | exit -> known exit
       | exception (Failure _ as exn) -> (
           let bt = Printexc.get_raw_backtrace () in
-          (* While this caller waited, another one's stop can have stored the
-             exit and removed the pane this one was reading. *)
-          match t.exit with
-          | Some exit -> exit
+          (* A look at the pane can fail after an earlier one, or another
+             caller's, learnt the exit: that caller's stop removes the pane. *)
+          match t.reported with
+          | Some exit -> known exit
           | None -> Printexc.raise_with_backtrace exn bt))
 
 let wait backend ~timeout t =

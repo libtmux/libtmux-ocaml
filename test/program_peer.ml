@@ -304,6 +304,21 @@ let finished client =
   | _, Unix.WEXITED 0 -> ()
   | _ -> failwith "the other client failed"
 
+(* Arguments of a shell that runs [script] once [release] is called, or after
+   ten seconds. *)
+let held script ~socket =
+  let go = socket ^ ".go" in
+  ( [
+      "-c";
+      "n=0; until [ -e \"$1\" ] || [ $n -ge 500 ]; do sleep 0.02; n=$((n + \
+       1)); done; " ^ script;
+      "sh";
+      go;
+    ],
+    fun f ->
+      close_out (open_out go);
+      Fun.protect f ~finally:(fun () -> Sys.remove go) )
+
 let respawned backend ~binary ~socket =
   let run command = get (backend.run command) in
   let session = first_session (fun () -> backend.run (Operations.capture ())) in
@@ -338,17 +353,27 @@ let respawned backend ~binary ~socket =
     print_endline (label ^ ": the other process runs on")
   in
 
-  (* The same command again, so only the process ID tells the two apart. *)
-  let program = start "/bin/cat" [] in
+  (* The same command again, so only the process ID tells the two apart. Once
+     that process has ended tmux 3.8 shows nothing of the respawn. *)
+  let waits, release = held "exit 7" ~socket in
+  let program = start "/bin/sh" waits in
   let pane = backend.pane program in
+  let asked label =
+    show (label ^ ", wait") ending (backend.wait program);
+    show (label ^ ", screen") (fun _ -> "read") (backend.screen program);
+    show (label ^ ", stop") ending (backend.stop program)
+  in
   finished (respawn pane []);
   let pid = running pane in
-  show "respawned, wait" ending (backend.wait program);
-  show "respawned, screen" (fun _ -> "read") (backend.screen program);
-  show "respawned, stop" ending (backend.stop program);
-  untouched "respawned" pane pid;
+  asked "respawned";
+  assert (running pane = pid);
+  release (fun () -> ended pane);
+  asked "respawned, asked again";
+  ended pane;
+  run (Operations.kill_pane pane);
+  print_endline "respawned: the other process was left alone";
 
-  let program = start "/bin/sh" [ "-c"; "exit 7" ] in
+  let program = start "/bin/cat" [] in
   let pane = backend.pane program in
   finished (respawn pane [ "/bin/sh"; "-c"; "exit 5" ]);
   ended pane;
@@ -359,10 +384,10 @@ let respawned backend ~binary ~socket =
 
   (* Without a command of its own, tmux 3.8 shows nothing of the respawn once
      its process has ended, and stop then removes the pane. *)
-  let program = start "/bin/sh" [ "-c"; "exit 7" ] in
+  let program = start "/bin/sh" waits in
   let pane = backend.pane program in
   finished (respawn pane []);
-  ended pane;
+  release (fun () -> ended pane);
   show "same command again, wait" ending (backend.wait program);
   show "same command again, stop" ending (backend.stop program);
   ignore (backend.run (Operations.kill_pane pane));
@@ -480,7 +505,7 @@ let raced ~binary ~socket =
   let module Io = Libtmux_unix__Runtime_io in
   let module Runner = Libtmux_unix__Program_runner in
   let connection =
-    Connection.connect ~io:(Io.blocking ()) ~binary
+    Connection.connect ~timeout:5. ~io:(Io.blocking ()) ~binary
       (Endpoint.socket_path socket)
   in
   let engine = Engine.create connection in
@@ -500,7 +525,7 @@ let raced ~binary ~socket =
         hold = Connection.hold connection;
         let_go = Connection.let_go connection;
         version = connection.version;
-        timeout = 1.;
+        timeout = connection.timeout;
       }
   in
   let session =
@@ -607,7 +632,12 @@ let raced ~binary ~socket =
   | _ -> failwith "the pane holds no program"
   | exception Io.Failure (Error.Respawned _) ->
       print_endline "a pane without a terminal: respawned");
-  report "that stop as well" (Runner.stop backend ~grace:1. program);
+  (* A handle that learnt this keeps to it, whatever the pane reports later. *)
+  (match Io.protect (fun () -> Runner.stop backend ~grace:1. program) with
+  | Error (Error.Respawned _) ->
+      print_endline "a pane without a terminal, stop: respawned"
+  | Ok _ | Error _ -> failwith "stop forgot the respawn");
+  ignore (ask (Command (Operations.kill_pane (Runner.pane program))));
   (* A child of the program can hold the terminal open for longer than a caller
      has, and the pane can go while a wait for the terminal still runs. *)
   let holding ~goes =
@@ -651,6 +681,35 @@ let raced ~binary ~socket =
     [
       (false, "a terminal that stays open"); (true, "a pane that goes meanwhile");
     ];
+  (* The pane goes after the first report of the exit, which [wait] did not
+     need. *)
+  let program =
+    Runner.start backend ~session ~program:"/bin/sh" [ "-c"; "sleep 0.1" ]
+  in
+  let seen = ref false in
+  let once : type a. a Engine.request -> (a, Error.t) result =
+   fun request ->
+    match request with
+    | Program _ when !seen ->
+        Error (Error.No_such_entity { kind = "pane"; id = "%0" })
+    | Program _ ->
+        Result.map
+          (fun (report : Libtmux_unix__Command_encoding.program_report) ->
+            (match report.state with
+            | Running _ -> ()
+            | Ended _ -> seen := true);
+            report)
+          (ask request)
+    | Command _ -> ask request
+  in
+  Unix.sleepf 0.3;
+  let exit =
+    Runner.wait
+      { backend with Runner.run = (fun _ request -> once request) }
+      ~timeout:1. program
+  in
+  ignore (Runner.stop backend ~grace:1. program);
+  report "a pane that goes after the exit" exit;
   (* tmux takes too long to print a start command near the size limit, so a
      long one is not asked for. *)
   let asked = ref [] in
@@ -771,7 +830,7 @@ let hooked backend ~binary ~socket =
       get (backend.run (Operations.kill_pane pane));
       Printf.printf "%s, replaced, wait: %s, screen: %s, stop: %s\n%!" label
         waited read stopped)
-    [ ("running", "/bin/cat", []); ("ended", "/bin/sh", [ "-c"; "exit 7" ]) ]
+    [ ("running", "/bin/cat", []) ]
 
 exception Sibling
 
