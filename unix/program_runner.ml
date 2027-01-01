@@ -24,8 +24,9 @@ type backend = {
   run : 'a. step -> 'a Engine.request -> ('a, Error.t) result;
   (* Raise if the caller is being cancelled or the client is closing. *)
   check : unit -> unit;
-  (* Return once a descriptor is readable or the time has passed. Cancelling the
-     caller ends it, but not while [Removing]. *)
+  (* Return once a descriptor is readable, the time has passed, the client has
+     closed or its daemon is gone. Cancelling the caller ends it, but not while
+     [Removing]. *)
   pause : step -> read:Unix.file_descr list -> seconds:float -> unit;
   (* Keep a descriptor until it is let go of or the client closes. *)
   hold : Unix.file_descr -> Connection.held;
@@ -266,7 +267,7 @@ let remaining ~deadline =
 
 (* Wait until the program's process is gone. This polls a duplicate, because
    another caller can let go of the descriptor meanwhile. Any other wake-up is
-   the daemon or a cancellation: [check] lets either one end the wait. *)
+   the daemon or a close: [check] lets either one end the wait. *)
 let follow backend t ~deadline ~check =
   match t.process with
   | None | Some { descriptor = None } -> ()

@@ -1097,21 +1097,24 @@ let interrupted ~socket ~root connect =
   in
   remove (Eio.Promise.await entered);
   print_endline "closed in a cancelled scope: its pane stays";
-  (* The close takes the descriptors away that the wait watches. *)
+  (* The close ends the wait, not its timeout. *)
   Eio.Switch.run (fun sw ->
       let other = connect sw in
       let program =
         get
           (E.Program.start other ~session:(session other) ~program:"/bin/cat" [])
       in
+      let before = Unix.gettimeofday () in
       let exit, () =
         Eio.Fiber.pair
-          (fun () -> E.Program.wait ~timeout:5. program)
+          (fun () -> E.Program.wait ~timeout:30. program)
           (fun () ->
             Eio_unix.sleep 0.1;
             get (E.Client.close other))
       in
       assert (exit = Error Error.Closed);
+      let took = Unix.gettimeofday () -. before in
+      if took >= 5. then failwith (Printf.sprintf "closed after %.1f s" took);
       remove (E.Program.pane program));
   print_endline "wait beside a close: closed"
 
