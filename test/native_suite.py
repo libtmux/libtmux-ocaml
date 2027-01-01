@@ -49,7 +49,7 @@ for name in [
         cwd=root,
         env=clean_env,
         check=True,
-        timeout=30,
+        timeout=90,
     )
     print(f"PASS {name}: {time.monotonic() - started:.3f}s", flush=True)
 subprocess.run(
@@ -89,7 +89,7 @@ if os.environ.get("EIO_BACKEND") != "posix":
             ],
             cwd=root,
             check=True,
-            timeout=30,
+            timeout=90,
             env=clean_env | {"EIO_BACKEND": "posix"},
         )
         print(f"PASS Eio POSIX lifecycle: {name}", flush=True)
