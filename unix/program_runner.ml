@@ -330,7 +330,7 @@ let settle backend t ~deadline ~piped =
     if left > 0. then (
       rest backend ~read:[] ~seconds:(Float.min interval left);
       match report backend t with
-      | { state = Ended { closed = true; _ }; _ } | (exception Failure _) -> ()
+      | { state = Ended { closed = true; _ }; _ } -> ()
       | { piped; _ } -> look ~piped (longer interval))
   in
   look ~piped 0.001
