@@ -62,6 +62,15 @@ let relay ~version ~hold ~slow real arguments =
     Unix.create_process real (Array.of_list arguments) Unix.stdin writer
       Unix.stderr
   in
+  (* The real client ends with this process. Left behind with output that nobody
+     reads, it keeps the daemon from exiting. *)
+  let leave _ =
+    Unix.kill child Sys.sigkill;
+    Unix._exit 1
+  in
+  List.iter
+    (fun signal -> Sys.set_signal signal (Signal_handle leave))
+    [ Sys.sigterm; Sys.sigpipe ];
   Unix.close writer;
   let replies = Unix.in_channel_of_descr reader in
   (try
