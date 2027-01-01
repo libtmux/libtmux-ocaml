@@ -9,14 +9,19 @@ type cleanup_receipt = {
   created : Created.t list;
 }
 
+(* What a client does to a program's pane. *)
+type change =
+  | Respawn of unit Command.t
+  (* Remove the pane, unless it runs another process than this one. *)
+  | Remove of { pid : int option }
+
 (* What a client runs: a public command, or a read of what a pane reports for
-   its program. [after] runs first in the same list, so the report is of what
-   that command leaves. *)
+   its program. [after] runs first in the same list. *)
 type _ request =
   | Command : 'a Command.t -> 'a request
   | Program : {
       pane : Pane.target;
-      after : unit Command.t option;
+      after : change option;
       start_command : bool;
     }
       -> Command_encoding.program_report request
@@ -126,6 +131,36 @@ let program_query ~pane ~start_command =
       "-F";
       protocol
         (C.P.Metadata.format (Command_encoding.program_fields ~start_command));
+    ] )
+
+(* Hooks of [kill-pane] run for the client that sent it, and tmux 3.7 crashes
+   when a hook's command prints for a control client that is gone:
+   https://github.com/tmux/tmux/blob/3.7c/control.c#L412-L420
+   A job of the daemon therefore sends it, from a client that stays until those
+   hooks end. tmux would show the job's output or failure in the user's pane. *)
+let removal (connection : C.t) ~pane ~pid =
+  (* tmux expands formats in the job, and the shell then reads it. A quote after
+     the [#] keeps a [\[] in the path from starting a style. *)
+  let literal text =
+    String.concat "##''" (String.split_on_char '#' (Filename.quote text))
+  in
+  let socket =
+    match Endpoint.kind (Source.endpoint connection.source) with
+    | Socket_path path -> literal path
+    | Named_socket _ -> "#{q:socket_path}"
+  in
+  let replaced =
+    match pid with
+    | None -> "0"
+    | Some pid -> Printf.sprintf "#{&&:#{pane_pid},#{!=:#{pane_pid},%d}}" pid
+  in
+  ( "run-shell",
+    [
+      "-b";
+      Printf.sprintf
+        "/proc/$PPID/exe -S %s if-shell -F -t %s %s '' 'kill-pane -t %s' \
+         >/dev/null 2>&1 || :"
+        socket pane (literal replaced) pane;
     ] )
 
 let require_programs (connection : C.t) =
@@ -241,12 +276,12 @@ let wire : type a. C.t -> a request -> (string * string list) list =
   | Program { pane; after; start_command } ->
       require_programs connection;
       C.target connection (Pane.Target.source pane);
-      Option.to_list (Option.bind after (prepare connection))
-      @ [
-          program_query
-            ~pane:(Pane.Id.to_string (Pane.Target.id pane))
-            ~start_command;
-        ]
+      let id = Pane.Id.to_string (Pane.Target.id pane) in
+      (match after with
+        | None -> []
+        | Some (Respawn command) -> Option.to_list (prepare connection command)
+        | Some (Remove { pid }) -> [ removal connection ~pane:id ~pid ])
+      @ [ program_query ~pane:id ~start_command ]
 
 let queue_limit = 1_048_576
 

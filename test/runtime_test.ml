@@ -498,6 +498,7 @@ let program_gate () =
         check = ignore;
         pause = (fun _ ~read:_ ~seconds:_ -> ());
         hold = (fun fd -> { descriptor = Some fd });
+        sleep = Unix.sleepf;
         let_go = (fun held -> Option.iter Unix.close held.descriptor);
         version;
         timeout = 1.;

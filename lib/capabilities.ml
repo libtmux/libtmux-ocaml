@@ -67,6 +67,9 @@ let program_owned =
         { command = "set-option"; flags = [ "-p" ] };
         { command = "respawn-pane"; flags = [ "-k" ] };
         { command = "display-message"; flags = [ "-p"; "-F" ] };
+        (* The daemon removes the pane, from a client of its own. *)
+        { command = "run-shell"; flags = [ "-b" ] };
+        { command = "if-shell"; flags = [ "-F" ] };
         { command = "kill-pane"; flags = [] };
         (* [screen] captures the graph, then the pane's rows through a
            buffer. *)

@@ -589,6 +589,8 @@ module Program = struct
             Eio.Fiber.check ();
             Client.check_admission client);
         pause;
+        sleep =
+          (fun seconds -> Eio.Cancel.protect (fun () -> client.sleep seconds));
         hold = C.hold connection;
         let_go = C.let_go connection;
         version = connection.version;

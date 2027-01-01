@@ -146,9 +146,9 @@ Connect with a longer `timeout` before you start such a program.
 Cancelling the fiber of an Eio `start`, `stop` or `with_` ends the program and
 removes its pane before the cancellation is raised. A start whose window tmux
 was not yet asked for only ends. The cleanup needs no free command slot and goes
-ahead of the client's queue. For `start` and `stop` it is at most four
-exchanges, each bounded by the exchange timeout. For `with_` it is at most the
-program's grace period and six exchange timeouts.
+ahead of the client's queue. For `start` and `stop` it takes at most seven
+exchange timeouts. For `with_` it is at most the program's grace period and nine
+exchange timeouts.
 
 When the client's switch ends or another fiber closes it, the client stays open
 for that cleanup. A start still in progress at that moment ends its program too

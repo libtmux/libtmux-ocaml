@@ -1,6 +1,7 @@
 """Outer: programs run to removal, or refused on an older tmux, in Unix and Eio."""
 
 import json
+import os
 import re
 import subprocess
 import time
@@ -66,6 +67,7 @@ RACED = [
     "a terminal that stays open: exited 7",
     "a pane that goes meanwhile: exited 7",
     "a pane that goes after the exit: exited 0",
+    "respawned as it is removed: the other process runs on",
     "16000 bytes, start command compared: exited 0",
     "17000 bytes, start command not compared: exited 0",
 ]
@@ -92,6 +94,13 @@ HOOKED = [
     *["beside a slow hook: exited 7, stopped: exited 7"] * 10,
     "running, replaced, wait: respawned, screen: respawned, stop: respawned",
 ]
+LAST = [
+    "in the daemon's last pane, wait: exited 7",
+    "in the daemon's last pane, stop: exited 7",
+]
+KEPT = ["detached before the pane is gone: no exit"]
+# A hook of the daemon still runs, and then prints, when the client has closed.
+PRINTING_HOOK = {"after-kill-pane": "run-shell 'sleep 0.3; echo saved'"}
 # Callers of the Eio client that go away: alone, with the client's switch, and
 # with it while another fiber closes the client.
 INTERRUPTED = [
@@ -283,12 +292,13 @@ def shared(
     *,
     hooks: dict[str, str] | None = None,
     held: bool = False,
+    socket: str | None = None,
     timeout: float = 20,
 ) -> list[str]:
     """Run one mode of the peer in which somebody else reaches the program too."""
     for name, command in (hooks or {}).items():
         fixture.command("set-hook", "-g", name, command)
-    environment = dict(fixture.environment)
+    environment = dict(fixture.environment, TMUX_TMPDIR=fixture.directory.name)
     if held:
         environment["LIBTMUX_STANDIN_TMUX"] = fixture.binary
         environment["LIBTMUX_STANDIN_HOLD"] = fixture.directory.name
@@ -296,7 +306,7 @@ def shared(
         [
             str(peer),
             str(standin) if held else fixture.binary,
-            str(fixture.socket),
+            socket or str(fixture.socket),
             backend,
             mode,
             fixture.directory.name,
@@ -312,6 +322,31 @@ def shared(
         fixture.command("set-hook", "-gu", name)
     assert listed(fixture) == UNTOUCHED
     return lines
+
+
+def printed(fixture: TmuxFixture, backend: str) -> list[str]:
+    """Close the client while a hook of its last command still has to print."""
+    lines = ["before a hook prints: signal 15"]
+    shared(fixture, backend, "printed", lines, hooks=PRINTING_HOOK)
+    time.sleep(0.6)
+    assert listed(fixture) == UNTOUCHED, "the hook's output ended the daemon"
+    return lines
+
+
+def last(fixture: TmuxFixture, backend: str) -> list[str]:
+    """Stop a program in the last pane of a daemon, which ends with that pane."""
+    # The daemon reaches itself to remove the pane, by a path or a socket name.
+    root = Path(fixture.directory.name)
+    named = root / f"tmux-{os.getuid()}"
+    named.mkdir(mode=0o700)
+    odd = (root if backend == "unix" else named) / "a,b #S#[c]'d"
+    daemon = [fixture.binary, "-S", str(odd), "-f", "/dev/null"]
+    subprocess.run([*daemon, "new-session", "-d", "cat"], check=True, timeout=5)
+    socket = str(odd) if backend == "unix" else odd.name
+    try:
+        return shared(fixture, backend, "last", LAST, socket=socket)
+    finally:
+        subprocess.run([*daemon, "kill-server"], capture_output=True, check=False)
 
 
 def ran(fixture: TmuxFixture, backend: str) -> None:
@@ -389,6 +424,9 @@ for binary in test_tmux_binaries():
                             else []
                         )
                         + shared(fixture, backend, "piped", PIPED)
+                        + printed(fixture, backend)
+                        + last(fixture, backend)
+                        + shared(fixture, backend, "kept", KEPT)
                         + shared(fixture, backend, "hooked", HOOKED, hooks=SLOW_HOOK)
                         # Both backends wait and stop through one runner, and
                         # only Eio can cancel a start or a stop.

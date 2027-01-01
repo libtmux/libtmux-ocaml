@@ -670,10 +670,9 @@ end
     {!Program.start} whose window tmux was not yet asked for only ends. The
     cleanup takes no command slot and goes ahead of the client's queue, behind
     one command already under way and the cleanup of other cancelled calls. For
-    {!Program.start} and {!Program.stop} it is at most four exchanges with tmux,
-    each bounded by the client's [timeout]. For {!Program.with_} it is at most
-    the program's grace and six [timeout]s. A reply tmux cut short is asked for
-    again, twice at most.
+    {!Program.start} and {!Program.stop} it is at most seven of the client's
+    [timeout]s. For {!Program.with_} it is at most the program's grace and nine
+    [timeout]s. A reply tmux cut short is asked for again, twice at most.
 
     When the client's switch ends or another fiber closes it, the client stays
     open for this cleanup, for the time {!Client.close} names. A
@@ -781,14 +780,13 @@ module Program : sig
       command did not read within [grace]. A pane that was respawned stays: the
       program is ended if it outlived its terminal, and the result is
       {!Libtmux.Error.Respawned}, also when {!wait} knows the program's exit.
-      The pane is checked just before it is removed, so a respawn between those
-      two commands goes with it. The program is killed if it still runs, and the
-      pane removed, even when the exit could not be read, and that failure is
-      the result. A stopped program returns its known exit again; when removal
-      itself failed, call {!stop} again. Besides the commands queued ahead of
-      it, {!stop} takes at most [grace] and eight of the client's [timeout]s.
-      Cancelling the calling fiber ends the grace: the program is killed and its
-      pane removed, as the module description says. *)
+      The program is killed if it still runs, and the pane removed, even when
+      the exit could not be read, and that failure is the result. A stopped
+      program returns its known exit again; when removal itself failed, call
+      {!stop} again. Besides the commands queued ahead of it, {!stop} takes at
+      most [grace] and eleven of the client's [timeout]s. Cancelling the calling
+      fiber ends the grace: the program is killed and its pane removed, as the
+      module description says. *)
 
   val with_ :
     ?cwd:string ->

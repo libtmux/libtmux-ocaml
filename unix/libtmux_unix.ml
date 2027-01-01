@@ -167,6 +167,7 @@ module Program = struct
               ~slot:(Program_runner.takes_slot step));
         check = cancelled;
         pause;
+        sleep = Unix.sleepf;
         hold = Connection.hold connection;
         let_go = Connection.let_go connection;
         version = connection.version;

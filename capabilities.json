@@ -78,6 +78,18 @@
           ]
         },
         {
+          "command": "run-shell",
+          "flags": [
+            "-b"
+          ]
+        },
+        {
+          "command": "if-shell",
+          "flags": [
+            "-F"
+          ]
+        },
+        {
           "command": "kill-pane"
         },
         {

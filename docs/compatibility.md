@@ -208,6 +208,14 @@ subscription lane now pauses each pane it observed before closing; pausing
 discards the queued blocks. This guards the port only. Other control clients
 that disconnect mid-output can still trigger the abort.
 
+tmux 3.5 through 3.7c can also crash, with every session, when a control client
+leaves while `run-shell` in a hook of its last command still runs and then
+prints. tmux 3.8
+[checks for a client that is gone](https://github.com/tmux/tmux/blob/3.8/control.c#L506-L513).
+`Program` has the daemon remove a pane from a client of its own, so an
+`after-kill-pane` hook cannot do this. Hooks of other commands still can, when
+the client closes or an exchange times out before the hook ends.
+
 The I/O packages require Linux pidfds, the same PID namespace as the daemon,
 and shared local scratch storage. A socket pathname does not prove those
 conditions. Each connection has its own generation; a replacement daemon never

@@ -531,6 +531,7 @@ let raced ~binary ~socket =
         run = (fun _ request -> ask request);
         check = ignore;
         pause;
+        sleep = Unix.sleepf;
         hold = Connection.hold connection;
         let_go = Connection.let_go connection;
         version = connection.version;
@@ -564,7 +565,9 @@ let raced ~binary ~socket =
    fun request ->
     match request with
     | Program { after; _ } when not !cut ->
-        if after <> None then incr started;
+        (match after with
+        | Some (Respawn _) -> incr started
+        | Some (Remove _) | None -> ());
         ignore (ask request);
         cut := true;
         Error (Error.Malformed_data "truncated metadata row")
@@ -584,7 +587,8 @@ let raced ~binary ~socket =
   assert (!started = 1);
   (* A caller cancelled as tmux cuts the reply of the respawn still learns which
      process to end, and that it is the program. This one ignores the hangup. *)
-  let cancelled = ref false and reports = ref 0 and started = ref None in
+  let cancelled = ref false and removed = ref false in
+  let reports = ref 0 and started = ref None in
   let cancelling : type a.
       Runner.step -> a Engine.request -> (a, Error.t) result =
    fun step request ->
@@ -593,7 +597,10 @@ let raced ~binary ~socket =
     | Reading | Starting | Stopping -> if !cancelled then raise Exit);
     let reply = ask request in
     match (request, reply) with
-    | Program { after; _ }, Ok report ->
+    | Program { after = Some (Remove _); _ }, _ ->
+        removed := true;
+        reply
+    | Program { after; _ }, Ok report when not !removed ->
         incr reports;
         (match report.state with
         | Running { pid = Some pid } -> started := Some pid
@@ -719,6 +726,32 @@ let raced ~binary ~socket =
   in
   ignore (Runner.stop backend ~grace:1. program);
   report "a pane that goes after the exit" exit;
+  (* Another client respawns the pane after the last look at it. *)
+  let program =
+    Runner.start backend ~session ~program:"/bin/sh" [ "-c"; "exit 7" ]
+  in
+  let pane = Runner.pane program in
+  let late : type a. a Engine.request -> (a, Error.t) result =
+   fun request ->
+    (match request with
+    | Program { after = Some (Remove _); _ } ->
+        finished (respawn ~binary ~socket pane [ "/bin/cat" ])
+    | Program _ | Command _ -> ());
+    ask request
+  in
+  (match
+     Io.protect (fun () ->
+         Runner.stop
+           { backend with Runner.run = (fun _ request -> late request) }
+           ~grace:1. program)
+   with
+  | Error (Error.Respawned _) -> ()
+  | Ok _ | Error _ -> failwith "stop missed the respawn");
+  (match ask (Command (Operations.program_state pane)) with
+  | Ok (Running _) -> ()
+  | Ok (Ended _) | Error _ -> failwith "the other process is gone");
+  ignore (ask (Command (Operations.kill_pane pane)));
+  print_endline "respawned as it is removed: the other process runs on";
   (* tmux takes too long to print a start command near the size limit, so a
      long one is not asked for. *)
   let asked = ref [] in
@@ -1268,7 +1301,10 @@ let crowd client =
 
 let () =
   let binary = Sys.argv.(1) and socket = Sys.argv.(2) in
-  let endpoint = Endpoint.socket_path socket in
+  let endpoint =
+    if Filename.is_relative socket then Endpoint.named_socket socket
+    else Endpoint.socket_path socket
+  in
   let script = Sys.argv.(4) and root = Sys.argv.(5) in
   let program = "/bin/cat" in
   let modes ~capture ~start ~with_ ~state =
@@ -1292,6 +1328,57 @@ let () =
   in
   let exercise backend =
     match script with
+    | "last" ->
+        let snapshot = get (backend.run (Operations.capture ())) in
+        let session = Session.target (Iarray.get (Snapshot.sessions snapshot) 0)
+        and other = Pane.target (Iarray.get (Snapshot.panes snapshot) 0) in
+        let program =
+          get (backend.start ~session ~program:"/bin/sh" [ "-c"; "exit 7" ])
+        in
+        get (backend.run (Operations.kill_pane other));
+        report "in the daemon's last pane, wait" (get (backend.wait program));
+        report "in the daemon's last pane, stop" (get (backend.stop program))
+    | "kept" ->
+        (* An alias keeps the daemon from removing the pane, and a job detaches
+           this client as it waits for that. *)
+        let other arguments = other ~binary ~socket arguments in
+        let session =
+          first_session (fun () -> backend.run (Operations.capture ()))
+        in
+        let program = get (backend.start ~session ~program:"/bin/cat" []) in
+        let id = Pane.Id.to_string (Pane.Target.id (backend.pane program)) in
+        other
+          [
+            "run-shell";
+            "-b";
+            Printf.sprintf
+              "until [ \"$('%s' -S '%s' display-message -p -t %s \
+               '##{pane_dead}')\" = 1 ]; do sleep 0.02; done; sleep 0.3; '%s' \
+               -S '%s' detach-client -s '%s'"
+              binary socket id binary socket
+              (Session.Id.to_string (Session.Target.id session));
+          ];
+        other
+          [
+            "set-option";
+            "-s";
+            "command-alias[100]";
+            "run-shell=run-shell -d 60";
+          ];
+        (match backend.stop program with
+        | Ok _ -> failwith "stop returned an exit, yet the pane stays"
+        | Error (Error.Outcome_unknown _ | Error.Disconnected _ | Error.Closed)
+          ->
+            print_endline "detached before the pane is gone: no exit"
+        | Error error -> failwith (Format.asprintf "%a" Error.pp error));
+        other [ "kill-pane"; "-t"; id ];
+        other [ "set-option"; "-su"; "command-alias[100]" ]
+    | "printed" ->
+        let session =
+          first_session (fun () -> backend.run (Operations.capture ()))
+        in
+        let program = get (backend.start ~session ~program:"/bin/cat" []) in
+        report "before a hook prints" (get (backend.stop program))
     | "respawned" -> respawned backend ~binary ~socket
     | "hooked" -> hooked backend ~binary ~socket
     | "emptied" -> emptied backend ~binary ~socket

@@ -28,6 +28,8 @@ type backend = {
      closed or its daemon is gone. Cancelling the caller ends it, but not while
      [Removing]. *)
   pause : step -> read:Unix.file_descr list -> seconds:float -> unit;
+  (* Let this time pass, also for a client that is closed. *)
+  sleep : float -> unit;
   (* Keep a descriptor until it is let go of or the client closes. *)
   hold : Unix.file_descr -> Connection.held;
   let_go : Connection.held -> unit;
@@ -141,18 +143,50 @@ let let_go backend t =
   Option.iter backend.let_go t.process;
   t.process <- None
 
+let longer interval = Float.min 0.05 (interval *. 2.)
+
+(* Whether the daemon ends, as it does with its last pane. It waits until the
+   client has gone. *)
+let daemon_ends backend t =
+  let pid = Source.server_pid (Pane.Target.source t.created.pane) in
+  match Linux.pidfd_open pid with
+  | exception Unix.Unix_error (Unix.ESRCH, _, _) -> true
+  | fd ->
+      let rec ends attempts =
+        (not (Linux.pidfd_alive fd))
+        || attempts > 0
+           &&
+           (backend.sleep 0.01;
+            ends (attempts - 1))
+      in
+      Fun.protect ~finally:(fun () -> Unix.close fd) (fun () -> ends 25)
+
 (* Remove the pane unless it was respawned: what runs there now is not the
-   program. *)
+   program. The daemon does that in a job of its own, so look until the pane is
+   gone. Only a look that began after the deadline counts as late, because it
+   can have waited for its turn. *)
 let remove backend t =
   if not t.removed then (
-    (match
+    let rec gone ~deadline interval =
+      rest backend ~read:[] ~seconds:interval;
+      let late = Linux.now () > deadline in
+      ignore (state backend t : Program.state);
+      if late then fail Error.Deadline_exceeded;
+      gone ~deadline (longer interval)
+    in
+    (try
        if t.identity <> None then ignore (state backend t : Program.state);
-       run backend (Operations.kill_pane t.created.pane)
-     with
-    | () | (exception Failure (Error.No_such_entity _)) -> ()
-    | exception Failure (Error.Command_failed { message; _ })
-      when String.starts_with ~prefix:"can't find pane" message ->
-        ());
+       let pid = Option.bind t.identity (fun known -> known.pid) in
+       ignore
+         (report backend ~after:(Engine.Remove { pid }) t
+           : Command_encoding.program_report);
+       try gone ~deadline:(Linux.now () +. backend.timeout) 0.001
+       with
+       | Failure (Error.Disconnected _ | Error.Closed | Error.Outcome_unknown _)
+       when daemon_ends backend t
+       ->
+         ()
+     with Failure (Error.No_such_entity _) -> ());
     t.removed <- true;
     let_go backend t)
 
@@ -161,7 +195,8 @@ let remove backend t =
    not collected the process, so its ID was not reused before the open. *)
 let launch backend t ~start_command respawn =
   let first =
-    read (at Starting backend) ~after:respawn ~start_command t.created.pane
+    read (at Starting backend) ~after:(Engine.Respawn respawn) ~start_command
+      t.created.pane
   in
   (* Killing a process that is not known to be the program is no cleanup. *)
   let backend = at Removing backend in
@@ -287,7 +322,6 @@ let follow backend t ~deadline ~check =
    [pipe-pane] command still has output to read, and removing the pane would
    throw that output away, so a pipe gets all the time the caller has. *)
 let closing = 0.25
-let longer interval = Float.min 0.05 (interval *. 2.)
 
 let settle backend t ~deadline ~piped =
   let soon = Float.min deadline (Linux.now () +. closing) in

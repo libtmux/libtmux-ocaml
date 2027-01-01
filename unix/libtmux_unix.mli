@@ -1044,12 +1044,11 @@ module Program : sig
       command did not read within [grace]. A pane that was respawned stays: the
       program is ended if it outlived its terminal, and the result is
       {!Libtmux.Error.Respawned}, also when {!wait} knows the program's exit.
-      The pane is checked just before it is removed, so a respawn between those
-      two commands goes with it. The program is killed if it still runs, and the
-      pane removed, even when the exit could not be read, and that failure is
-      the result. A stopped program returns its known exit again; when removal
-      itself failed, call {!stop} again. Besides the commands queued ahead of
-      it, {!stop} takes at most [grace] and eight of the client's [timeout]s. *)
+      The program is killed if it still runs, and the pane removed, even when
+      the exit could not be read, and that failure is the result. A stopped
+      program returns its known exit again; when removal itself failed, call
+      {!stop} again. Besides the commands queued ahead of it, {!stop} takes at
+      most [grace] and eleven of the client's [timeout]s. *)
 
   val with_ :
     ?cwd:string ->
