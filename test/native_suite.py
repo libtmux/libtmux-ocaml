@@ -15,9 +15,8 @@ binary = resolve_test_tmux(sys.argv[1] if len(sys.argv) == 2 else None)
 clean_env = {k: v for k, v in os.environ.items() if k not in AMBIENT_SELECTORS} | {
     TEST_TMUX_ENV: binary
 }
-# A driver's deadline is a bound, not a target: far above its run time, so a
-# loaded runner does not fail a healthy driver, and finite, so a hung one fails
-# the job instead of stalling it.
+# Each driver's deadline sits far above its run time, so a loaded runner does
+# not fail a healthy driver, and remains finite so a hung one fails the job.
 for name in [
     "fixture",
     "plan",

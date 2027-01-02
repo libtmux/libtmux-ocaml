@@ -32,6 +32,8 @@ EXPECTED = [
     "final screen: stdout λ | stderr",
     "program alone: exited 7",
     "program alone, named like a variable: exited 0",
+    "vt and unicode: exited 0",
+    "alternate screen: exited 0",
     "missing executable: exited 1",
     "missing executable alone: exited 127",
     "stopped while running: signal 15",
@@ -104,6 +106,8 @@ LAST = [
 KEPT = ["detached before the pane is gone: no exit"]
 # A hook of the daemon still runs, and then prints, when the client has closed.
 PRINTING_HOOK = {"after-kill-pane": "run-shell 'sleep 0.3; echo saved'"}
+# The marker that ends a list of commands has this hook.
+MARKER_HOOK = "after-display-message"
 # Callers of the Eio client that go away: alone, with the client's switch, and
 # with it while another fiber closes the client.
 INTERRUPTED = [
@@ -339,7 +343,41 @@ def printed(fixture: TmuxFixture, backend: str) -> list[str]:
     shared(fixture, backend, "printed", lines, hooks=PRINTING_HOOK)
     time.sleep(0.6)
     assert listed(fixture) == UNTOUCHED, "the hook's output ended the daemon"
-    return lines
+    quiet = {MARKER_HOOK: "run-shell 'sleep 0.01'"}
+    return lines + shared(fixture, backend, "printed", lines, hooks=quiet)
+
+
+def outlived(fixture: TmuxFixture, backend: str, *, cut: bool = False) -> None:
+    """Fail while a hook runs that prints later, and leave the daemon running."""
+    # The hook of the last command of an exchange, or of a cut creation reply.
+    hook = "after-new-window" if cut else MARKER_HOOK
+    message = b"truncated metadata row" if cut else b"outcome unknown: saved"
+    environment = dict(fixture.environment)
+    if cut:
+        environment["LIBTMUX_STANDIN_TMUX"] = fixture.binary
+        environment["LIBTMUX_STANDIN_CUT"] = "1"
+    fixture.command("set-hook", "-g", hook, "run-shell 'sleep 0.3; echo saved'")
+    result = subprocess.run(
+        [
+            str(peer),
+            str(standin) if cut else fixture.binary,
+            str(fixture.socket),
+            backend,
+            "printed",
+            fixture.directory.name,
+        ],
+        env=environment,
+        capture_output=True,
+        timeout=20,
+        check=False,
+    )
+    assert message in result.stderr, result.stderr
+    time.sleep(0.6)
+    fixture.command("set-hook", "-gu", hook)
+    if cut:
+        # Nothing names the window, and nobody removes it.
+        fixture.command("kill-window", "-t", "fixture:1")
+    assert listed(fixture) == UNTOUCHED, "the hook's output ended the daemon"
 
 
 def last(fixture: TmuxFixture, backend: str) -> list[str]:
@@ -421,9 +459,11 @@ for binary in test_tmux_binaries():
         for backend in ["unix", "eio"]:
             with TmuxFixture(binary) as fixture:
                 assert listed(fixture) == UNTOUCHED
+                outlived(fixture, backend)
                 outcome = "owned programs"
                 if supported:
                     ran(fixture, backend)
+                    outlived(fixture, backend, cut=True)
                     lines = (
                         EXPECTED
                         + shared(fixture, backend, "respawned", respawned(hides_closed))

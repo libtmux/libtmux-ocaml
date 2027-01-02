@@ -103,6 +103,46 @@ let exercise backend ~binary ~socket ~script ~root =
   report "program alone, named like a variable" (get (backend.wait program));
   ignore (get (backend.stop program));
 
+  let vt_script =
+    "import os, subprocess, sys\n"
+    ^ "assert os.fsencode(sys.argv[1]) == b'line1\\nline2', repr(sys.argv[1])\n"
+    ^ "assert os.fsencode(sys.argv[2]) == b'\\xff\\xfe', repr(sys.argv[2])\n"
+    ^ "sys.stdout.buffer.write(b'\\x1b[31mred\\x1b[0m   \\nold\\rnew\\n' + \
+       '\\u4e2de\\u0301\\n'.encode() + b'bad:\\xff\\xfe\\n' + b'w'*90 + \
+       b'\\nEND\\n')\n" ^ "sys.stdout.flush()\n"
+    ^ "show = [sys.argv[3], '-S', sys.argv[4], 'capture-pane', '-p', '-t', \
+       os.environ['TMUX_PANE']]\n"
+    ^ "while b'END' not in subprocess.run(show, capture_output=True, \
+       check=True).stdout:\n" ^ "    pass\n"
+  in
+  let program =
+    start "/usr/bin/python3"
+      [ "-c"; vt_script; "line1\nline2"; "\xff\xfe"; binary; socket ]
+  in
+  report "vt and unicode" (get (backend.wait ~timeout:5. program));
+  let vt_screen = (get (backend.screen program)).bytes in
+  assert (not (contains vt_screen "\027["));
+  assert (contains vt_screen "red\nnew\n\xe4\xb8\xade\xcc\x81\n");
+  assert (contains vt_screen "bad:\xef\xbf\xbd\xef\xbf\xbd\n");
+  assert (contains vt_screen (String.make 80 'w' ^ "\n" ^ String.make 10 'w'));
+  ignore (get (backend.stop program));
+
+  let alt_script =
+    "import os, subprocess, sys\n"
+    ^ "sys.stdout.buffer.write(b'normal\\n\\x1b[?1049halt-line')\n"
+    ^ "sys.stdout.flush()\n"
+    ^ "show = [sys.argv[1], '-S', sys.argv[2], 'capture-pane', '-p', '-t', \
+       os.environ['TMUX_PANE']]\n"
+    ^ "while b'alt-line' not in subprocess.run(show, capture_output=True, \
+       check=True).stdout:\n" ^ "    pass\n" ^ "sys.exit(0)\n"
+  in
+  let program = start "/usr/bin/python3" [ "-c"; alt_script; binary; socket ] in
+  report "alternate screen" (get (backend.wait ~timeout:5. program));
+  let alt_screen = (get (backend.screen program)).bytes in
+  assert (contains alt_screen "alt-line");
+  assert (not (contains alt_screen "normal"));
+  ignore (get (backend.stop program));
+
   (* tmux reports a program it could not execute as an exit like any other. *)
   let missing = Filename.concat root "missing" in
   let program = start missing [ "argument" ] in
@@ -1164,17 +1204,18 @@ let interrupted ~socket ~root connect =
         get
           (E.Program.start other ~session:(session other) ~program:"/bin/cat" [])
       in
-      let before = Unix.gettimeofday () in
+      let closed_at = ref 0. in
       let exit, () =
         Eio.Fiber.pair
           (fun () -> E.Program.wait ~timeout:30. program)
           (fun () ->
             Eio_unix.sleep 0.1;
+            closed_at := Unix.gettimeofday ();
             get (E.Client.close other))
       in
       assert (exit = Error Error.Closed);
-      let took = Unix.gettimeofday () -. before in
-      if took >= 5. then failwith (Printf.sprintf "closed after %.1f s" took);
+      let took = Unix.gettimeofday () -. !closed_at in
+      if took >= 0.5 then failwith (Printf.sprintf "closed after %.2f s" took);
       remove (E.Program.pane program));
   print_endline "wait beside a close: closed"
 
