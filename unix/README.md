@@ -116,6 +116,28 @@ showcase/0 editor: 1 pane(s)
 graph: 2 sessions, 2 windows, 3 links, 2 panes
 ```
 
+## Run a program to its exit
+
+### [`Program.with_`][program-with]: start a program, read its exit and screen
+
+[`Program.with_`][program-with] runs an executable with literal arguments in a
+window of its own, hands your function a handle and removes the program's pane
+when the function returns.
+[`native_program.ml`](../examples/native_program.ml) waits for the program's
+exit and reads its final screen:
+
+```console
+$ opam exec -- dune exec examples/native_program.exe -- tmux
+```
+
+```text
+screen: got: a b; $HOME
+exit status: 3
+```
+
+A program needs tmux 3.7 or newer. More:
+[control guide](../docs/control.md#run-a-program-to-its-exit).
+
 ## Cancellation and partial effects
 
 ### [`Cancellation.with_`][cancellation]: cancel a blocking call
@@ -143,4 +165,5 @@ More: [operations and recovery](../docs/control.md),
 [window-links]: https://libtmux.org/ocaml/reference/libtmux-session-window_links/
 [panes]: https://libtmux.org/ocaml/reference/libtmux-window-panes/
 [cancellation]: https://libtmux.org/ocaml/reference/libtmux_unix-cancellation-with_/
+[program-with]: https://libtmux.org/ocaml/reference/libtmux_unix-program-with_/
 [submit]: https://libtmux.org/ocaml/reference/libtmux_unix-client-submit/

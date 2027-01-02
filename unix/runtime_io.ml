@@ -262,9 +262,7 @@ let write io process ~pidfd ~deadline bytes =
             fail (Error.Disconnected "bound daemon exited"))
         pidfd;
       try
-        let count =
-          Unix.write_substring process.input bytes offset (length - offset)
-        in
+        let count = Linux.write process.input bytes offset (length - offset) in
         if count = 0 then
           fail (Error.Disconnected "control write made no progress");
         loop (offset + count)

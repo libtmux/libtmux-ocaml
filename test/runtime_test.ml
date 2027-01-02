@@ -332,6 +332,207 @@ let coalesced_observation () =
     "coverage loss precedes recapture" (Some gap) event;
   Alcotest.(check int) "terminal event retained" 1 (Queue.length pending)
 
+(* By default SIGPIPE would end this process. *)
+let write_without_reader () =
+  let reader, writer = Unix.pipe ~cloexec:true () in
+  Fun.protect
+    ~finally:(fun () -> Unix.close writer)
+    (fun () ->
+      Alcotest.(check int)
+        "written" 2
+        (Libtmux_unix__Linux.write writer "abc" 1 2);
+      Unix.close reader;
+      let before = Unix.sigprocmask Unix.SIG_BLOCK [] in
+      (match Libtmux_unix__Linux.write writer "abc" 1 2 with
+      | _ -> Alcotest.fail "no reader, yet no error"
+      | exception Unix.Unix_error (Unix.EPIPE, "write", _) -> ());
+      Alcotest.(check bool)
+        "signals as before" true
+        (Unix.sigprocmask Unix.SIG_BLOCK [] = before && Unix.sigpending () = []))
+
+let program_exit_fields () =
+  let module Encoding = Libtmux_unix__Command_encoding in
+  let report fields =
+    Io.protect (fun () -> Encoding.program_report ~pane:"%7" fields)
+  in
+  let read fields =
+    Result.map
+      (fun (report : Encoding.program_report) -> report.state)
+      (report (fields @ [ "%7" ]))
+  in
+  let state =
+    let pid = Format.(pp_print_option pp_print_int) in
+    let exit formatter = function
+      | Program.Exited status -> Format.fprintf formatter "Exited(%d)" status
+      | Signaled (Number number) ->
+          Format.fprintf formatter "Signaled(%d)" number
+      | Signaled (Name name) -> Format.fprintf formatter "Signaled(%s)" name
+    in
+    Alcotest.testable
+      (fun formatter -> function
+        | Program.Running state ->
+            Format.fprintf formatter "Running(%a)" pid state.pid
+        | Ended state ->
+            Format.fprintf formatter "%a(%a, closed: %b)" exit state.exit pid
+              state.pid state.closed)
+      ( = )
+  in
+  let ended ?(pid = 41) ?(closed = true) exit =
+    Program.Ended { exit; pid = Some pid; closed }
+  in
+  let error = Alcotest.testable Error.pp ( = ) in
+  List.iter
+    (fun (label, fields, expected) ->
+      Alcotest.(check (result state error)) label (Ok expected) (read fields))
+    [
+      ("status", [ "1"; "7"; ""; "41"; "tty"; "0" ], ended (Exited 7));
+      ( "signal number",
+        [ "1"; ""; "15"; "41"; "tty"; "0" ],
+        ended (Signaled (Number 15)) );
+      ( "signal name",
+        [ "1"; ""; "TERM"; "41"; "tty"; "0" ],
+        ended (Signaled (Name "TERM")) );
+      ("running", [ "0"; ""; ""; "41"; "tty"; "0" ], Running { pid = Some 41 });
+      ( "terminal closed first",
+        [ "1"; ""; ""; "41"; "tty"; "0" ],
+        Running { pid = Some 41 } );
+      ( "collected first",
+        [ "0"; "7"; ""; "41"; "tty"; "0" ],
+        ended ~closed:false (Exited 7) );
+      ("no process", [ "0"; ""; ""; "0"; "tty"; "0" ], Running { pid = None });
+      (* tmux 3.8 reports no process once the terminal is closed. *)
+      ( "ended without a process",
+        [ "1"; "7"; ""; ""; "tty"; "0" ],
+        Ended { exit = Exited 7; pid = None; closed = true } );
+      ( "with its start command",
+        [ "1"; "7"; ""; "41"; "tty"; "0"; "\"sh -c true\"" ],
+        ended (Exited 7) );
+    ];
+  List.iter
+    (fun fields ->
+      Alcotest.(check bool)
+        "malformed" true
+        (match read fields with
+        | Error (Error.Malformed_data _) -> true
+        | Ok _ | Error _ -> false))
+    [
+      [ "1"; "7"; "15"; "41"; "tty"; "0" ];
+      [ "1"; "x"; ""; "41"; "tty"; "0" ];
+      [ "2"; ""; ""; "41"; "tty"; "0" ];
+      [ "0"; ""; ""; "x"; "tty"; "0" ];
+      [ "1"; "7"; ""; "41" ];
+    ];
+  Alcotest.(check bool)
+    "cut in the last field" true
+    (match report [ "1"; "7"; ""; "41"; "tty"; "0"; "" ] with
+    | Error (Error.Malformed_data _) -> true
+    | Ok _ | Error _ -> false);
+  (* tmux answers for a pane it cannot find, with every field empty. A reply
+     naming another pane is refused the same way. *)
+  List.iter
+    (fun fields ->
+      Alcotest.(check bool)
+        "another pane" true
+        (report fields
+        = Error (Error.No_such_entity { kind = "pane"; id = "%7" })))
+    [
+      [ ""; ""; ""; ""; ""; ""; "" ];
+      [ ""; ""; ""; ""; ""; ""; ""; "" ];
+      [ "1"; "7"; ""; "41"; "tty"; "0"; "%0" ];
+      [ "1"; "7"; ""; "41"; "tty"; "0"; "cat"; "%0" ];
+    ];
+  let read field tty pipe =
+    Result.map field (report [ "0"; ""; ""; ""; tty; pipe; "%7" ])
+  in
+  let emptied = read (fun (report : Encoding.program_report) -> report.emptied)
+  and piped = read (fun (report : Encoding.program_report) -> report.piped) in
+  (* A live program that closed its terminal leaves its name there. *)
+  Alcotest.(check bool)
+    "emptied" true
+    (emptied "" "0" = Ok true && emptied "tty" "0" = Ok false);
+  Alcotest.(check bool)
+    "piped" true
+    (piped "tty" "1" = Ok true && piped "tty" "0" = Ok false)
+
+(* tmux runs a command of one word in a shell, so a program alone needs another
+   program before it. *)
+let program_words () =
+  let module Encoding = Libtmux_unix__Command_encoding in
+  let words program args =
+    snd (Encoding.spawn (Spawn.make (Exec { program; args })))
+  in
+  Alcotest.(check (list string))
+    "arguments" [ "/bin/cat"; "-u" ]
+    (words "/bin/cat" [ "-u" ]);
+  Alcotest.(check (list string))
+    "alone"
+    [ "/usr/bin/env"; "--"; "/bin/cat" ]
+    (words "/bin/cat" []);
+  Alcotest.(check bool)
+    "env would take this name for a variable" false
+    (List.mem "/usr/bin/env" (words "/bin/NAME=value" []))
+
+(* The gate reads the daemon's release before anything else, so an
+   unsupported one never reaches tmux. *)
+let program_gate () =
+  let module Runner = Libtmux_unix__Program_runner in
+  let source =
+    Result.get_ok
+      (Source.create
+         ~endpoint:(Endpoint.socket_path "/nonexistent")
+         ~generation:(Result.get_ok (Generation.of_string (String.make 64 'a')))
+         ~server_pid:1)
+  in
+  let session =
+    Session.Target.of_id ~source (Result.get_ok (Session.Id.of_string "$0"))
+  in
+  let commands = ref 0 in
+  let backend version =
+    Runner.
+      {
+        step = Reading;
+        run =
+          (fun _ _ ->
+            incr commands;
+            Error Error.Closed);
+        check = ignore;
+        pause = (fun _ ~read:_ ~seconds:_ -> ());
+        removals = ref 0;
+        hold = (fun fd -> { descriptor = Some fd });
+        sleep = Unix.sleepf;
+        let_go = (fun held -> Option.iter Unix.close held.descriptor);
+        version;
+        timeout = 1.;
+      }
+  in
+  let start version =
+    Io.protect (fun () ->
+        ignore (Runner.start (backend version) ~session ~program:"/bin/true" []))
+  in
+  List.iter
+    (fun version ->
+      Alcotest.(check bool)
+        ("refuses tmux " ^ version)
+        true
+        (start version = Error (Error.Unsupported_version version));
+      Alcotest.(check int) "no command reached tmux" 0 !commands)
+    [
+      "3.2a"; "3.3"; "3.3a"; "3.4"; "3.5"; "3.5a"; "3.6"; "3.6a"; "3.6b"; "3.9";
+    ];
+  Alcotest.(check bool)
+    "invalid program" true
+    (match
+       Io.protect (fun () ->
+           ignore (Runner.start (backend "3.7") ~session ~program:"" []))
+     with
+    | Error (Error.Invalid_input _) -> true
+    | Ok () | Error _ -> false);
+  Alcotest.(check int) "no command for an invalid program" 0 !commands;
+  Alcotest.(check bool)
+    "tmux 3.7 is admitted" true
+    (start "3.7" = Error Error.Closed);
+  Alcotest.(check int) "tmux 3.7 reaches tmux" 1 !commands
+
 let () =
   Alcotest.run "native resources"
     [
@@ -344,6 +545,8 @@ let () =
             ready_deadline;
           Alcotest.test_case "high-descriptor readiness and deadline" `Quick
             high_descriptor_readiness;
+          Alcotest.test_case "write to a pipe without a reader" `Quick
+            write_without_reader;
           Alcotest.test_case "signal failure still attempts reaping" `Quick
             shutdown_failure_reaps;
           Alcotest.test_case "setup error survives a cleanup failure" `Quick
@@ -357,5 +560,9 @@ let () =
             incremental_bytes;
           Alcotest.test_case "coalesced observation invalidation" `Quick
             coalesced_observation;
+          Alcotest.test_case "program exit fields" `Quick program_exit_fields;
+          Alcotest.test_case "program words" `Quick program_words;
+          Alcotest.test_case "program release gate precedes tmux" `Quick
+            program_gate;
         ] );
     ]

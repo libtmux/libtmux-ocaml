@@ -18,9 +18,12 @@ let interrupted_owner binary endpoint =
   Fun.protect
     ~finally:(fun () -> E.close client)
     (fun () ->
-      let active = E.submit client (Operations.signal "interrupted-owner") in
+      let active =
+        E.submit client (Command (Operations.signal "interrupted-owner"))
+      in
       let queued =
-        E.submit client (Operations.signal "queued-behind-interruption")
+        E.submit client
+          (Command (Operations.signal "queued-behind-interruption"))
       in
       interrupt := true;
       (match E.await active with _ -> assert false | exception Exit -> ());

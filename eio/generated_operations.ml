@@ -169,4 +169,7 @@ struct
 
   let clear_history connection pane =
     Client.run connection (Libtmux.Operations.clear_history pane)
+
+  let program_state connection pane =
+    Client.run connection (Libtmux.Operations.program_state pane)
 end

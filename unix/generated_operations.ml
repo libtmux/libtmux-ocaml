@@ -190,4 +190,7 @@ struct
 
   let clear_history ?cancel connection pane =
     Client.run ?cancel connection (Libtmux.Operations.clear_history pane)
+
+  let program_state ?cancel connection pane =
+    Client.run ?cancel connection (Libtmux.Operations.program_state pane)
 end

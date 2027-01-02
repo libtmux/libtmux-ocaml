@@ -28,6 +28,9 @@ type lane = {
   mutable reserved : bool;
 }
 
+(* A pidfd the connection closes unless its user lets go of it first. *)
+type held = { mutable descriptor : Unix.file_descr option }
+
 type t = {
   owner : Domain.id;
   lane : lane;
@@ -44,6 +47,9 @@ type t = {
   mutable auxiliaries : lane list;
   mutable lane_slots : int;
   mutable cleanup_buffers : string list;
+  mutable held : held list;
+  (* Counts the program panes that were removed. *)
+  removals : int ref;
   mutable on_close : unit -> unit;
   mutable exit_expected : bool;
 }
@@ -66,6 +72,19 @@ let release_auxiliary t lane =
         t.auxiliaries <- List.filter (fun item -> item != lane) t.auxiliaries))
     (fun () -> stop lane)
 
+let hold t fd =
+  let held = { descriptor = Some fd } in
+  t.held <- held :: t.held;
+  held
+
+let let_go t held =
+  Option.iter
+    (fun fd ->
+      held.descriptor <- None;
+      t.held <- List.filter (( != ) held) t.held;
+      cleanup_fd t.lane.io.cleanup Close_pidfd fd)
+    held.descriptor
+
 let close t =
   owner t;
   t.closed <- true;
@@ -73,6 +92,7 @@ let close t =
       Cleanup.run
         ([ t.on_close ]
         @ List.map (fun lane () -> release_auxiliary t lane) t.auxiliaries
+        @ List.map (fun held () -> let_go t held) t.held
         @ [
             (fun () -> t.auxiliaries <- []);
             (fun () -> stop t.lane);
@@ -117,25 +137,47 @@ let first_frame lane ~deadline =
   if startup_frame lane ~deadline ~command:"attach-session" <> "" then
     fail (Error.Malformed_data "unexpected attach output")
 
-let raw lane ~pidfd ~deadline ?(acknowledged = fun () -> ())
-    ?(replied = fun _ -> ()) ?(notification = fun _ -> ()) name arguments =
+(* Run the commands as one list. tmux turns to no other client between them,
+   unless a hook waits there, and skips the rest once one fails.
+
+   A marker shows that the list is over, and the reply to [start-server] that
+   the hooks of the marker are: it does nothing and has no hooks of its own. The
+   caller may close the client as soon as this returns, and tmux 3.5 through
+   3.7c crash when a hook then prints for it. An error in [replied] is raised as
+   late for the same reason. *)
+let group lane ~pidfd ~deadline ?(acknowledged = fun () -> ())
+    ?(replied = fun _ -> ()) ?(notification = fun _ -> ()) commands =
   let marker = "libtmux-ocaml-" ^ Linux.nonce () in
-  let command = protocol (P.Command.render name arguments) in
-  let ending = protocol (P.Command.render "display-message" [ "-p"; marker ]) in
-  let group = P.Group.create ~marker ~count:1 in
+  let line =
+    String.concat " ; "
+      (List.map
+         (fun (name, arguments) -> protocol (P.Command.render name arguments))
+         commands)
+  in
+  let ending =
+    protocol (P.Command.render "display-message" [ "-p"; marker ])
+    ^ "\n"
+    ^ protocol (P.Command.render "start-server" [])
+  in
+  let group = P.Group.create ~marker ~count:(List.length commands) in
   Runtime_io.write lane.io lane.process ~pidfd ~deadline
-    (command ^ "\n" ^ ending ^ "\n");
+    (line ^ "\n" ^ ending ^ "\n");
+  let refused = ref None in
   let rec receive () =
     let item = event lane ~pidfd ~deadline in
     (match item with
     | P.Notification text -> notification text
-    | P.Frame frame when group.received = 0 && frame.guard.flags = 1 ->
-        if frame.ok then replied frame.body;
-        acknowledged ()
+    | P.Frame frame when group.received = 0 && frame.guard.flags = 1 -> (
+        match if frame.ok then replied frame.body with
+        | () -> acknowledged ()
+        | exception exn -> refused := Some (exn, Printexc.get_raw_backtrace ()))
     | _ -> ());
     match protocol (P.Group.accept group item) with
     | None -> receive ()
-    | Some receipt -> (
+    | Some receipt ->
+        Option.iter
+          (fun (exn, bt) -> Printexc.raise_with_backtrace exn bt)
+          !refused;
         Iarray.iter
           (fun (frame : P.frame) ->
             if (not frame.ok) || frame.body <> "" then
@@ -147,14 +189,27 @@ let raw lane ~pidfd ~deadline ?(acknowledged = fun () -> ())
           receipt.callbacks;
         if receipt.diagnostics <> [] then
           fail (Error.Outcome_unknown (String.concat "\n" receipt.diagnostics));
-        match Iarray.get receipt.replies 0 with
-        | P.Group.Succeeded body -> body
-        | P.Group.Failed message ->
-            fail (Error.Command_failed { command = name; message })
-        | P.Group.Skipped ->
-            fail (Error.Malformed_data "first command was skipped"))
+        List.map2
+          (fun (command, _) -> function
+            | P.Group.Succeeded body -> body
+            | P.Group.Failed message ->
+                fail (Error.Command_failed { command; message })
+            | P.Group.Skipped ->
+                fail (Error.Malformed_data (command ^ " was skipped")))
+          commands
+          (Iarray.to_list receipt.replies)
   in
   receive ()
+
+let single = function
+  | [ body ] -> body
+  | _ -> fail (Error.Malformed_data "unexpected number of replies")
+
+let raw lane ~pidfd ~deadline ?acknowledged ?replied ?notification name
+    arguments =
+  single
+    (group lane ~pidfd ~deadline ?acknowledged ?replied ?notification
+       [ (name, arguments) ])
 
 let metadata_raw lane ~pidfd ~deadline ~dialect name arguments fields =
   let template = protocol (P.Metadata.format fields) in
@@ -245,6 +300,8 @@ let connect_process ?(timeout = 1.) ~io ~binary ~arguments ~initial endpoint =
       auxiliaries = [];
       lane_slots = 1;
       cleanup_buffers = [];
+      held = [];
+      removals = ref 0;
       on_close = (fun () -> ());
       exit_expected = false;
     }
@@ -264,15 +321,15 @@ let connect ?timeout ~io ~binary endpoint =
     ~arguments:(Runtime_io.arguments ~binary endpoint)
     ~initial:first_frame endpoint
 
-let request t ?acknowledged ?replied name arguments =
+let requests t ?acknowledged ?replied commands =
   check t;
   Budget.during t.budget
     (8 * 1024 * 1024)
     (fun () ->
       try
-        raw t.lane ~pidfd:(Some t.pidfd)
+        group t.lane ~pidfd:(Some t.pidfd)
           ~deadline:(Linux.now () +. t.timeout)
-          ?acknowledged ?replied name arguments
+          ?acknowledged ?replied commands
       with
       | Failure (Error.Command_failed _ as error) -> fail error
       | exn ->
@@ -280,6 +337,9 @@ let request t ?acknowledged ?replied name arguments =
           Cleanup.protect
             ~finally:(fun () -> close t)
             (fun () -> Printexc.raise_with_backtrace exn bt))
+
+let request t ?acknowledged ?replied name arguments =
+  single (requests t ?acknowledged ?replied [ (name, arguments) ])
 
 let metadata t name arguments fields =
   let template = protocol (P.Metadata.format fields) in

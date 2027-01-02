@@ -1,0 +1,160 @@
+{
+  "schema": "libtmux-capabilities/1",
+  "port": "ocaml",
+  "floor": {
+    "minimum": "3.3a"
+  },
+  "capabilities": [
+    {
+      "id": "program-argv",
+      "name": "Literal program arguments",
+      "summary": "Start a program in a pane from an executable and literal arguments that no shell reads. Covers Program.start and Program.with_; Spawn.Exec already carries literal arguments on existing Client creation calls from tmux 3.3a.",
+      "since": "3.7",
+      "handling": "refuse",
+      "error": "Libtmux.Error.t.Unsupported_version",
+      "apis": [
+        "Libtmux_unix.Program.start",
+        "Libtmux_unix.Program.with_",
+        "Libtmux_eio.Program.start",
+        "Libtmux_eio.Program.with_"
+      ],
+      "commands": [
+        {
+          "command": "respawn-pane",
+          "flags": [
+            "-k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "program-owned",
+      "name": "Owned terminal programs",
+      "summary": "Start a program in a pane the call creates, wait for its exit status or signal, read its final screen, stop it and remove the pane.",
+      "since": "3.7",
+      "handling": "refuse",
+      "error": "Libtmux.Error.t.Unsupported_version",
+      "apis": [
+        "Libtmux_unix.Program.start",
+        "Libtmux_unix.Program.wait",
+        "Libtmux_unix.Program.screen",
+        "Libtmux_unix.Program.stop",
+        "Libtmux_unix.Program.with_",
+        "Libtmux_eio.Program.start",
+        "Libtmux_eio.Program.wait",
+        "Libtmux_eio.Program.screen",
+        "Libtmux_eio.Program.stop",
+        "Libtmux_eio.Program.with_",
+        "Libtmux.Operations.program_state",
+        "Libtmux_unix.Client.program_state",
+        "Libtmux_eio.Client.program_state"
+      ],
+      "commands": [
+        {
+          "command": "new-window",
+          "flags": [
+            "-d",
+            "-P",
+            "-F"
+          ]
+        },
+        {
+          "command": "set-option",
+          "flags": [
+            "-p"
+          ]
+        },
+        {
+          "command": "respawn-pane",
+          "flags": [
+            "-k"
+          ]
+        },
+        {
+          "command": "display-message",
+          "flags": [
+            "-p",
+            "-F"
+          ]
+        },
+        {
+          "command": "run-shell",
+          "flags": [
+            "-b"
+          ]
+        },
+        {
+          "command": "if-shell",
+          "flags": [
+            "-F"
+          ]
+        },
+        {
+          "command": "kill-pane"
+        },
+        {
+          "command": "list-sessions",
+          "flags": [
+            "-F"
+          ]
+        },
+        {
+          "command": "list-windows",
+          "flags": [
+            "-a",
+            "-F"
+          ]
+        },
+        {
+          "command": "list-panes",
+          "flags": [
+            "-a",
+            "-F"
+          ]
+        },
+        {
+          "command": "list-clients",
+          "flags": [
+            "-F"
+          ]
+        },
+        {
+          "command": "show-hooks",
+          "flags": [
+            "-g",
+            "-w",
+            "-p"
+          ]
+        },
+        {
+          "command": "capture-pane",
+          "flags": [
+            "-b",
+            "-S",
+            "-E"
+          ]
+        },
+        {
+          "command": "list-buffers",
+          "flags": [
+            "-f",
+            "-F"
+          ]
+        },
+        {
+          "command": "save-buffer",
+          "flags": [
+            "-b"
+          ]
+        },
+        {
+          "command": "delete-buffer",
+          "flags": [
+            "-b"
+          ]
+        }
+      ]
+    }
+  ],
+  "workarounds": []
+}

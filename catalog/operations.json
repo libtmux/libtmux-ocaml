@@ -519,5 +519,14 @@
     "signature": "Pane.target -> unit Command.t",
     "documentation": "(** Clear stored scrollback for this pane. The visible screen and running\n      process remain; later captures cannot recover discarded history. *)",
     "convenience": "generated"
+  },
+  {
+    "name": "program_state",
+    "parameters": [
+      "pane"
+    ],
+    "signature": "Pane.target -> Program.state Command.t",
+    "documentation": "(** Read whether the pane's program still runs or how it ended. tmux removes a\n      pane whose program ends unless its [remain-on-exit] option keeps it, so an\n      exit is reported only for a retained pane; a removed pane fails with\n      {!Error.No_such_entity}. Needs tmux 3.7 or newer, as the backends'\n      [Program] modules do: the result on an older daemon is\n      {!Error.Unsupported_version}. *)",
+    "convenience": "generated"
   }
 ]

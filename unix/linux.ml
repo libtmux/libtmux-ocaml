@@ -1,5 +1,12 @@
 external pidfd_open : int -> Unix.file_descr = "libtmux_pidfd_open"
 external pidfd_alive : Unix.file_descr -> bool = "libtmux_pidfd_alive"
+
+external pidfd_send_signal : Unix.file_descr -> kill:bool -> unit
+  = "libtmux_pidfd_send_signal"
+
+external write : Unix.file_descr -> string -> int -> int -> int
+  = "libtmux_write"
+
 external inotify_watch : string -> Unix.file_descr = "libtmux_inotify_watch"
 external monotonic_ns : unit -> int64 = "libtmux_monotonic_ns"
 external random_bytes : unit -> string = "libtmux_random_bytes"

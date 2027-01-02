@@ -42,6 +42,8 @@ try:
         if mode == "malformed-after-write" and command.startswith(b"wait-for "):
             sys.stdout.buffer.write(b"%begin 1 900 1\n%end 1 901 1\n")
             sys.stdout.buffer.flush()
+        elif command == b"start-server\n":
+            frame(b"")
         elif b"libtmux" in command and b"probe" in command:
             frame(b"libtmux\rprobe\n")
         elif b"#{q:pid}" in command:

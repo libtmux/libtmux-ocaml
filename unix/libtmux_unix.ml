@@ -83,7 +83,7 @@ module Client = struct
   let submit t command =
     Runtime_io.protect (fun () ->
         Connection.exclusive t.engine.connection (fun () ->
-            Engine.submit t.engine command))
+            Engine.submit t.engine (Command command)))
 
   let await_owned ?cancel op =
     match cancel with
@@ -95,10 +95,12 @@ module Client = struct
         Connection.exclusive op.Engine.client.connection (fun () ->
             await_owned ?cancel op))
 
-  let run ?cancel t command =
+  let run_request ?cancel ?slot t request =
     Runtime_io.protect (fun () ->
         Connection.exclusive t.engine.connection (fun () ->
-            await_owned ?cancel (Engine.submit t.engine command)))
+            await_owned ?cancel (Engine.submit ?slot t.engine request)))
+
+  let run ?cancel t command = run_request ?cancel t (Command command)
 
   let subscribe ?session ?capacity_bytes ?capacity_events t pane =
     Runtime_io.protect (fun () ->
@@ -128,6 +130,80 @@ module Client = struct
           ~subscribe:(subscribe t)
           ~next:(fun timeout sub -> Subscription.next ?cancel ~timeout sub)
           ~poll:Subscription.poll ~close:Subscription.close ~timeout pane ~text)
+end
+
+module Program = struct
+  type t = { client : Client.t; owned : Program_runner.t }
+
+  let backend ?cancel (client : Client.t) =
+    let connection = client.engine.connection in
+    let cancelled () =
+      if Option.exists Cancellation.is_cancelled cancel then
+        raise Cancellation.Cancelled
+    in
+    let pause _ ~read ~seconds =
+      let poll cancel_fd =
+        cancelled ();
+        (try
+           ignore
+             (Linux.poll
+                ~read:((connection.pidfd :: Option.to_list cancel_fd) @ read)
+                ~write:[] ~timeout:seconds
+               : bool)
+         with Unix.Unix_error (Unix.EINTR, _, _) -> ());
+        cancelled ()
+      in
+      match cancel with
+      | None -> poll None
+      | Some token -> Cancellation.borrow token (fun fd -> poll (Some fd))
+    in
+    Program_runner.
+      {
+        step = Reading;
+        (* Only the steps that read take a token. *)
+        run =
+          (fun step request ->
+            Client.run_request ?cancel client request
+              ~slot:(Program_runner.takes_slot step));
+        check = cancelled;
+        pause;
+        sleep = Unix.sleepf;
+        removals = connection.removals;
+        hold = Connection.hold connection;
+        let_go = Connection.let_go connection;
+        version = connection.version;
+        timeout = connection.timeout;
+      }
+
+  let start ?cwd ?environment client ~session ~program args =
+    Runtime_io.protect (fun () ->
+        {
+          client;
+          owned =
+            Program_runner.start (backend client) ?cwd ?environment ~session
+              ~program args;
+        })
+
+  let pane t = Program_runner.pane t.owned
+  let window t = Program_runner.window t.owned
+
+  let wait ?cancel ?(timeout = 1.) t =
+    Runtime_io.protect (fun () ->
+        Program_runner.wait (backend ?cancel t.client) ~timeout t.owned)
+
+  let screen ?cancel ?scratch_dir t =
+    Runtime_io.protect (fun () ->
+        Program_runner.screen (backend ?cancel t.client) ?scratch_dir t.owned)
+
+  let stop ?(grace = Runtime_io.shutdown_grace) t =
+    Runtime_io.protect (fun () ->
+        Program_runner.stop (backend t.client) ~grace t.owned)
+
+  let with_ ?cwd ?environment ?(grace = Runtime_io.shutdown_grace) client
+      ~session ~program args f =
+    Runtime_io.protect (fun () ->
+        Program_runner.with_ (backend client) ?cwd ?environment ~grace ~session
+          ~program args (fun owned -> f { client; owned }))
 end
 
 module Workspace = struct

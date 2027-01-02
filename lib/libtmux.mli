@@ -85,6 +85,9 @@ module Error : sig
     | Capacity of { resource : string; limit : int }
     | Stale_target
     | No_such_entity of { kind : string; id : string }
+    | Respawned of { pane : string }
+        (** The pane a backend's [Program] runs in was respawned, so what runs
+            or ran there last is another process. *)
     | Command_failed of { command : string; message : string }
     | Deadline_exceeded
     | Not_started
@@ -907,10 +910,15 @@ module Spawn : sig
   val make : ?cwd:string -> ?environment:(string * string) list -> command -> t
   (** Describe a program without I/O. [Exec] preserves argv; [Shell] explicitly
       requests the daemon's configured shell. [cwd] must be absolute. Validation
-      occurs at admission. With no arguments, [Exec] uses a fixed [/bin/sh]
-      trampoline because tmux treats a single argument as shell code. [Default]
-      follows tmux defaults on creation and reuses the previous command on
-      respawn. *)
+      occurs at admission. With no arguments, [Exec] starts the program through
+      [/usr/bin/env], or [/bin/sh] when its name contains [=], because tmux
+      treats a single argument as shell code. Where that [/bin/sh] is bash, it
+      can write to the screen first, such as a locale warning. That shell can
+      change [IFS], [OPTIND] and [PPID] in the program's environment and drop
+      variables whose names are not shell identifiers. tmux looks a name without
+      a slash up in the new pane's [PATH], which [environment] can set.
+      [Default] follows tmux defaults on creation and reuses the previous
+      command on respawn. *)
 
   val default : t
 end
@@ -944,6 +952,39 @@ module Created : sig
       describe the creation response and may change afterward. Only the resource
       requested by the command is newly created: splitting a pane does not
       create the reported session or window. *)
+end
+
+(** Whether the program in a pane still runs, or how it ended. tmux reports an
+    exit only for a pane its [remain-on-exit] option kept; the backends'
+    [Program] modules set that up before they start a program. Reading these
+    values performs no I/O. *)
+module Program : sig
+  type signal =
+    | Number of int
+    | Name of string
+        (** The signal that ended a program, as tmux spells it: a number on
+            Linux and a name without the [SIG] prefix where the platform has a
+            signal-name table. *)
+
+  type exit =
+    | Exited of int
+    | Signaled of signal
+        (** [Exited status] is the program's own exit, whose status can be
+            nonzero. *)
+
+  type state =
+    | Running of { pid : int option }
+    | Ended of { exit : exit; pid : int option; closed : bool }
+        (** What tmux reports for a pane's program. [Running] means tmux has not
+            collected it yet, and [pid] is then that process. [Ended] means tmux
+            collected it, so [pid] names a process that is gone. While [closed]
+            is false the pane's terminal is still open and its last output can
+            still arrive; once it is true the screen no longer changes.
+
+            [pid] is [None] where tmux does not name the process: on tmux 3.8, a
+            pane whose terminal is closed, whether its program has ended or not.
+            A pane that [respawn-pane -E] emptied after its program had ended
+            reads as [Running] there. *)
 end
 
 module Environment : sig
@@ -1151,6 +1192,7 @@ module Command : sig
     | Read_option : Options.scope * string * bool -> Options.value option view
     | Capture_hooks : Options.scope -> Options.t view
     | Read_hook : Options.scope * string * bool -> Options.value option view
+    | Program_state : Pane.target -> Program.state view
     | Mutate : mutation -> unit view
     | Create_session : {
         name : string;
@@ -1302,6 +1344,14 @@ end
     {!Operations.swap_panes}, {!Operations.rotate_panes},
     {!Operations.zoom_pane}, {!Operations.respawn_pane},
     {!Operations.clear_history} and {!Operations.kill_pane}
+
+    {b Reading a program's exit.} {!Operations.program_state} reports whether
+    the program in a pane still runs or how it ended. tmux keeps that result
+    only for a pane its [remain-on-exit] option retained; the backends'
+    [Program] modules start a program that way and own it to the end. It needs
+    tmux 3.7 or newer, as they do.
+
+    {!Operations.program_state}
 
     {b Options, hooks and environment.} Every option and hook function takes an
     {!Options.type-scope}, so one function serves the server, the global session
@@ -1612,4 +1662,12 @@ module Operations : sig
   val clear_history : Pane.target -> unit Command.t
   (** Clear stored scrollback for this pane. The visible screen and running
       process remain; later captures cannot recover discarded history. *)
+
+  val program_state : Pane.target -> Program.state Command.t
+  (** Read whether the pane's program still runs or how it ended. tmux removes a
+      pane whose program ends unless its [remain-on-exit] option keeps it, so an
+      exit is reported only for a retained pane; a removed pane fails with
+      {!Error.No_such_entity}. Needs tmux 3.7 or newer, as the backends'
+      [Program] modules do: the result on an older daemon is
+      {!Error.Unsupported_version}. *)
 end

@@ -14,6 +14,7 @@ type t =
   | Capacity of { resource : string; limit : int }
   | Stale_target
   | No_such_entity of { kind : string; id : string }
+  | Respawned of { pane : string }
   | Command_failed of { command : string; message : string }
   | Deadline_exceeded
   | Not_started
@@ -47,6 +48,9 @@ let pp formatter = function
       Format.pp_print_string formatter
         "target belongs to another connection generation"
   | No_such_entity { kind; id } -> Format.fprintf formatter "no %s %s" kind id
+  | Respawned { pane } ->
+      Format.fprintf formatter
+        "pane %s was respawned and no longer holds the program" pane
   | Command_failed { command; message } ->
       Format.fprintf formatter "%s: %s" command message
   | Deadline_exceeded -> Format.pp_print_string formatter "deadline exceeded"

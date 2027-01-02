@@ -385,6 +385,68 @@ scrollback. More: [operations](docs/operations.md), including
 [`kill_session`][unix-kill-session], [`read_option`][unix-read-option] and
 [`set_hook`][unix-set-hook].
 
+## Run a program to its exit
+
+### [`Program.with_`][unix-program-with]: start a program, read its exit and screen
+
+[`Program.start`][unix-program-start] runs an executable with literal arguments
+in a window of its own, [`Program.wait`][unix-program-wait] returns its exit
+status or signal and [`Program.screen`][unix-program-screen] reads its final
+screen. `with_` does that around a function and removes the program's pane
+afterwards, which closes the window unless another client added a pane to it.
+From the [program example](examples/native_program.ml):
+
+<!-- example: examples/native_program.ml#run -->
+
+```ocaml
+open Libtmux
+module Client = Libtmux_unix.Client
+module Program = Libtmux_unix.Program
+
+let fail error = failwith (Format.asprintf "%a" Error.pp error)
+let get = function Ok value -> value | Error error -> fail error
+
+(* The program prints its argument and exits with status 3 once it has read
+   one line. No shell reads the argument, so the space and the [$] arrive as
+   they are. *)
+let script = "printf 'got: %s\n' \"$1\"; read -r _; exit 3"
+let argument = "a b; $HOME"
+
+let run client session =
+  Program.with_ client ~session ~program:"/bin/sh"
+    [ "-c"; script; "sh"; argument ] (fun program ->
+      let target = Program.pane program in
+      let pane =
+        match
+          Snapshot.find_pane
+            (get (Client.capture client))
+            (Pane.Target.id target)
+        with
+        | Some pane -> pane
+        | None -> failwith "program pane is absent from the capture"
+      in
+      (* Output is on the screen before the program is told to exit. *)
+      let shown = "got: " ^ argument in
+      ignore (get (Client.wait_for_text client pane ~text:shown));
+      get (Client.send_keys client target [ Key.Enter ]);
+      let exit = get (Program.wait program) in
+      let screen = get (Program.screen program) in
+      (exit, List.hd (String.split_on_char '\n' screen.bytes)))
+```
+
+```console
+$ opam exec -- dune exec examples/native_program.exe -- tmux
+```
+
+```text
+screen: got: a b; $HOME
+exit status: 3
+```
+
+A program needs tmux 3.7 or newer; on an older daemon the example prints
+`tmux 3.6b cannot run a program: needs 3.7`. More:
+[control guide](docs/control.md#run-a-program-to-its-exit).
+
 ## Change settings, rearrange panes and steer clients
 
 ### [`Client.set_option`][unix-set-option]: options, environment and hooks
@@ -717,6 +779,10 @@ sibling [language ports](https://github.com/libtmux), and
 [send-text]: https://libtmux.org/ocaml/reference/libtmux_eio-client-send_text/
 [wait-for-text]: https://libtmux.org/ocaml/reference/libtmux_eio-client-wait_for_text/
 [unix-send-text]: https://libtmux.org/ocaml/reference/libtmux_unix-client-send_text/
+[unix-program-with]: https://libtmux.org/ocaml/reference/libtmux_unix-program-with_/
+[unix-program-start]: https://libtmux.org/ocaml/reference/libtmux_unix-program-start/
+[unix-program-wait]: https://libtmux.org/ocaml/reference/libtmux_unix-program-wait/
+[unix-program-screen]: https://libtmux.org/ocaml/reference/libtmux_unix-program-screen/
 [unix-send-keys]: https://libtmux.org/ocaml/reference/libtmux_unix-client-send_keys/
 [unix-capture-text]: https://libtmux.org/ocaml/reference/libtmux_unix-client-capture_text/
 [unix-resize-pane]: https://libtmux.org/ocaml/reference/libtmux_unix-client-resize_pane/

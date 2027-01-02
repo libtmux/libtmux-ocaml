@@ -6,7 +6,8 @@
     resources; tmux applies its configured daemon lifetime.
 
     See {!Client} for acquisition and commands, {!Operation} for cancellation
-    outcomes, and {!Subscription} for bounded future output.
+    outcomes, {!Subscription} for bounded future output, and {!Program} for a
+    program the caller starts and owns until it exits.
     {!val-with_private_daemon} starts a daemon the caller owns for one scope.
     The
     {{:https://github.com/libtmux/libtmux-ocaml/blob/master/docs/streaming.md}streaming
@@ -144,7 +145,8 @@ module Client : sig
       {!Libtmux.Endpoint.named_socket} for an explicit socket. Requires pidfd
       support. Default exchange timeout: one second. All client calls belong to
       the connecting OCaml domain. Initial and auxiliary attachments suppress
-      tmux's [update-environment] behavior. *)
+      tmux's [update-environment] behavior. The client closes when [sw] ends, as
+      {!close} does. *)
 
   val cleanup : t -> Cleanup.t
   (** Read the supplied report or the client's fresh default without I/O.
@@ -595,18 +597,236 @@ module Client : sig
   (** Clear stored scrollback for this pane. The visible screen and running
       process remain; later captures cannot recover discarded history. *)
 
+  val program_state :
+    t -> Libtmux.Pane.target -> (Libtmux.Program.state, Libtmux.Error.t) result
+  (** Read whether the pane's program still runs or how it ended. tmux removes a
+      pane whose program ends unless its [remain-on-exit] option keeps it, so an
+      exit is reported only for a retained pane; a removed pane fails with
+      {!Libtmux.Error.No_such_entity}. Needs tmux 3.7 or newer, as the backends'
+      [Program] modules do: the result on an older daemon is
+      {!Libtmux.Error.Unsupported_version}. *)
+
   (* END GENERATED OPERATIONS *)
 
   val close : t -> (unit, Libtmux.Error.t) result
   (** Retire the generation and close owned control clients and descriptors.
-      Reject new {!submit} and {!subscribe} calls as soon as closing starts.
-      Concurrent calls await the same teardown result. Later calls retain a
-      teardown failure instead of treating the closed flag as success. Each
-      helper gets 200 ms of TERM grace, followed by KILL if needed and reaping.
-      Other fibers can run during that wait. The grace is per helper; it does
-      not bound scheduling, filesystem or uninterruptible kernel work. No signal
-      targets the daemon. tmux's [exit-unattached] and [exit-empty] policies can
-      end the daemon after its clients or sessions disappear. *)
+      Reject new {!submit} and {!subscribe} calls as soon as closing starts, and
+      withdraw the commands tmux was not yet sent. Then wait while the
+      {!Program} calls that are starting or ending a program, or were cancelled,
+      end their program, however many there are. The close goes on when none of
+      them gets further for the longest grace given to a {!Program} call in
+      progress and eight of the client's [timeout]s: no exchange with tmux and
+      no call has ended in that time. A call it gave up on can no longer reach
+      tmux: its pane stays, and its program too if it still ran. A close by the
+      function of {!Program.with_}, or by any fiber that function forked, does
+      not wait for that call. Concurrent calls await the same teardown result.
+      Later calls retain a teardown failure instead of treating the closed flag
+      as success. Each helper gets 200 ms of TERM grace, followed by KILL if
+      needed and reaping. Other fibers can run during that wait. The grace is
+      per helper; it does not bound scheduling, filesystem or uninterruptible
+      kernel work. No signal targets the daemon. tmux's [exit-unattached] and
+      [exit-empty] policies can end the daemon after its clients or sessions
+      disappear. *)
+end
+
+(** Programs a client starts and owns to the end: start one from an executable
+    and literal arguments, wait for its exit status or signal, read its final
+    screen, stop it and remove what the start created.
+
+    A program needs tmux 3.7 or newer. On an older daemon {!Program.start} and
+    {!Program.with_} return {!Libtmux.Error.Unsupported_version} and create
+    nothing.
+
+    A program runs in a new detached window of a session the caller chose. That
+    window's one pane belongs to the program; the session and everything else in
+    it stay the caller's, and {!Program.stop} and {!Program.with_} remove that
+    pane and nothing else. Send the program input and read its output with the
+    {!Client} functions that take {!Program.pane}.
+
+    The program's standard output and standard error both reach the pane's
+    terminal, so the screen shows them merged and rendered, not as the bytes
+    written. The end of that output can be missing from the screen when the
+    program exits right after writing it: tmux closes the terminal when it
+    collects the program. This happens on every tmux release it was measured on,
+    3.7 through 3.8; before 3.7 a large output often loses its end, which is why
+    an older daemon is refused. A program whose last output matters stays until
+    that output is on the screen. The exit status and signal are exact. They are
+    those of the process tmux started: a program that leaves a child behind is
+    finished when that first process is.
+
+    {[
+    let open Libtmux_eio in
+    Program.with_ client ~session ~program:"/bin/sh" [ "-c"; "exit 3" ]
+      (fun p ->
+        match Program.wait p with
+        | Ok exit -> exit
+        | Error error -> failwith (Format.asprintf "%a" Libtmux.Error.pp error))
+    ]}
+
+    Another client can respawn the program's pane, and the pane then belongs to
+    the process it started. {!Program.wait}, {!Program.screen}, {!Program.stop}
+    and {!Program.with_} return {!Libtmux.Error.Respawned}: they do not report
+    that process's exit or screen, signal it or remove its pane. They know it by
+    the process ID and the start command the pane reports, and tmux 3.8 reports
+    no process ID once the pane's terminal is closed. There, a process that has
+    ended or closed its terminal is taken for the program when it was started
+    with the program's own command, as [respawn-pane] without a command does, or
+    when that command is over 16 KiB. A pane that [respawn-pane -E] emptied is
+    taken for the program's too. The exit is then the hangup that ended the
+    program, but the screen can show another client's text. On tmux 3.8, if a
+    replacement starts between the pre-removal state check and the daemon's
+    removal job and already ended with an empty [pane_pid], the removal guard
+    evaluates to [0] and removes that replacement pane.
+
+    Cancelling {!Program.start}, {!Program.stop} or {!Program.with_} ends the
+    program and removes its pane before the cancellation is raised. A
+    {!Program.start} whose window tmux was not yet asked for only ends. The
+    cleanup takes no command slot and goes ahead of the client's queue, behind
+    one command already under way and the cleanup of other cancelled calls. For
+    {!Program.start} and {!Program.stop} it is at most fourteen of the client's
+    [timeout]s. For {!Program.with_} it is at most the program's grace and
+    sixteen [timeout]s. Eight of them are for the daemon to remove the pane, and
+    start again whenever the pane of another call goes. A reply tmux cut short
+    is asked for again, twice at most.
+
+    When the client's switch ends or another fiber closes it, the client stays
+    open for this cleanup, for the time {!Client.close} names. A
+    {!Program.start} still in progress at that moment, also that of
+    {!Program.with_}, ends its program too. *)
+module Program : sig
+  type t
+  (** One started program and the pane it runs in. The handle belongs to the
+      domain of the client that started it. It holds a file descriptor for the
+      program until the exit is known, {!stop} returns or the client closes. *)
+
+  val start :
+    ?cwd:string ->
+    ?environment:(string * string) list ->
+    Client.t ->
+    session:Libtmux.Session.target ->
+    program:string ->
+    string list ->
+    (t, Libtmux.Error.t) result
+  (** Start [program] with these arguments in a new detached window of
+      [session]. tmux executes the program itself and no shell reads its name or
+      an argument: a space, a [$], an empty argument and a trailing [;] arrive
+      unchanged. A name without a slash is looked up in [PATH]: that of
+      [environment] if it sets one, else the session's or the daemon's. [cwd],
+      [environment] and a program with no arguments follow
+      {!Libtmux.Spawn.make}.
+
+      tmux does not report a program it could not execute, so a missing
+      executable is not an error here: {!wait} returns [Exited 1] when arguments
+      were given and, for a program alone, [Exited 127] when it is missing and
+      [Exited 126] when it may not be executed.
+
+      The pane is created first and told to keep its exit, and only then is the
+      program started in it, so a program that exits at once is still observed.
+      A program that {!start} returned is the caller's to {!stop}: it runs on
+      when the client closes. An invalid program, directory or environment, or a
+      NUL byte in an argument, returns {!Libtmux.Error.Invalid_input}. More than
+      4096 arguments, more than 256 environment entries or a command over 1 MiB
+      returns {!Libtmux.Error.Capacity}, and a daemon older than tmux 3.7
+      returns {!Libtmux.Error.Unsupported_version}. None of these creates a
+      window. tmux can take longer than the client's [timeout] to read a command
+      near those limits, and a timeout closes the client: connect with a longer
+      one for such a program.
+
+      A later failure removes the window before it returns, unless its pane was
+      respawned. A failure that closes the client cannot remove it, such as the
+      {!Libtmux.Error.Outcome_unknown} a failing hook of the daemon gives. What
+      stays then depends on the step, and the error does not name it:
+
+      - Until tmux is told to keep the pane's exit, the window closes by itself
+        after eight exchange timeouts, rounded up to a second, where the daemon
+        finds [sleep] and [remain-on-exit] does not keep new windows.
+      - After that and before the program starts, the window stays with a dead
+        pane.
+      - Once the program has started it runs on, and its pane stays after it
+        ends.
+
+      Cancelling the calling fiber kills the program if tmux has started it, and
+      removes the window, as the module description says. So does a client that
+      starts to close before {!start} returns: the result is
+      {!Libtmux.Error.Closed}. *)
+
+  val pane : t -> Libtmux.Pane.target
+  (** The program's pane, without I/O. It stays valid until {!stop}. *)
+
+  val window : t -> Libtmux.Window.target
+  (** The window {!start} created for the program, without I/O. *)
+
+  val wait :
+    ?timeout:float -> t -> (Libtmux.Program.exit, Libtmux.Error.t) result
+  (** Wait until the program has ended, then return how. The wait follows the
+      program's process, reads the exit from tmux and lets tmux close the
+      terminal, which shows that it has read all output. A child the program
+      left behind can hold the terminal open while it writes: the exit is then
+      returned after a quarter of a second, or at [timeout] if that is sooner,
+      and the screen can still change. So can a [pipe-pane] command that has
+      output to read: the exit is then returned when it has read that, or at
+      [timeout]. [timeout] defaults to one second; when it passes before tmux
+      reports an exit the result is {!Libtmux.Error.Deadline_exceeded} and the
+      program keeps running, so wait again or {!stop} it. Cancelling the calling
+      fiber raises Eio's cancellation and leaves the program as it is. A known
+      exit is returned again without I/O, including after {!stop}. A pane that
+      something else removed has no exit to read: the result is
+      {!Libtmux.Error.No_such_entity}, and {!Libtmux.Error.Respawned} for a pane
+      that was respawned. *)
+
+  val screen :
+    ?scratch_dir:string ->
+    t ->
+    (Libtmux.Captured_text.t, Libtmux.Error.t) result
+  (** Read the visible rows of the program's pane as {!Client.capture_text}
+      does: after {!wait}, the final screen, which can lack the end of the
+      program's output as the module description says. tmux drops escape
+      sequences, trims trailing spaces on each row, applies carriage returns,
+      splits soft-wrapped lines into one row per screen row, replaces invalid
+      UTF-8 bytes with U+FFFD in UTF-8 control mode, and captures whichever
+      screen (normal or alternate) is active at the pane's current window size.
+      Rows that scrolled off the screen are not included, and the rows are
+      bounded as that function's are. After {!stop} the pane is gone and the
+      result is {!Libtmux.Error.Closed}. *)
+
+  val stop : ?grace:float -> t -> (Libtmux.Program.exit, Libtmux.Error.t) result
+  (** End the program if it still runs, then remove its pane. A running program
+      is sent TERM and, when it has not ended after [grace] seconds (default
+      0.2), KILL; the result is how it ended: a {!Libtmux.Program.Signaled}
+      exit, or the [Exited] status of a program that handles TERM and exits.
+      Only the process tmux started is signalled; removing the pane then hangs
+      up whatever still holds its terminal, and cuts off what a [pipe-pane]
+      command did not read within [grace]. A pane that was respawned stays: the
+      program is ended if it outlived its terminal, and the result is
+      {!Libtmux.Error.Respawned}, also when {!wait} knows the program's exit.
+      The program is killed if it still runs, and the pane removed, even when
+      the exit could not be read, and that failure is the result. A stopped
+      program returns its known exit again; when removal itself failed, call
+      {!stop} again. Besides the commands queued ahead of it, {!stop} takes at
+      most [grace] and eighteen of the client's [timeout]s. Eight of them are
+      for the daemon to remove the pane, and start again whenever the pane of
+      another call goes. Cancelling the calling fiber ends the grace: the
+      program is killed and its pane removed, as the module description says. *)
+
+  val with_ :
+    ?cwd:string ->
+    ?environment:(string * string) list ->
+    ?grace:float ->
+    Client.t ->
+    session:Libtmux.Session.target ->
+    program:string ->
+    string list ->
+    (t -> 'a) ->
+    ('a, Libtmux.Error.t) result
+  (** {!start} a program, run [f] on it, then end the program and remove its
+      pane as {!stop} does, on every exit of [f], including an exception or Eio
+      cancellation. An exception from [f] propagates after that cleanup, and a
+      cleanup failure never replaces it. When [f] returns, a cleanup failure is
+      the result. [f] does not run when the client started to close before it:
+      the result is {!Libtmux.Error.Closed}. The cleanup needs the client: if
+      that closed while [f] still ran and was not cancelled, if [f] or a failed
+      exchange closed it, or if a close gave up on the cleanup, the program runs
+      on and its pane stays. *)
 end
 
 (** Apply workspace plans through Eio while retaining journals across caller

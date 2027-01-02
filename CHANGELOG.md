@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- Add `Program` to the blocking and Eio clients: start a program from an
+  executable and literal arguments in a pane of its own, wait for its exit
+  status or signal, read its final screen, stop it and remove the pane. Add
+  `Libtmux.Program` for the exit types and `Operations.program_state` to read
+  them from any pane tmux retained. `Program` and `program_state` need tmux
+  3.7 or newer and return `Error.Unsupported_version` on an older daemon. The
+  exit status and signal are exact; the screen can miss the end of the output
+  of a program that exits right after writing it, on every tmux release
+  measured (3.7 through 3.8). (#24)
+- Breaking: `Error.t` gains `Respawned`, which the program calls return for a
+  pane another client respawned. An exhaustive match on `Error.t` needs a case
+  for it. (#24)
+- Breaking: `Command.view` gains `Program_state`, the command
+  `Operations.program_state` builds. An exhaustive match on a view needs a case
+  for it. (#24)
+- An Eio client whose switch ends, or that is closed, first waits for the
+  `Program` calls that are starting or ending a program. It gives up when none
+  of them gets further for their longest grace and eight exchange timeouts.
+  (#24)
+- The blocking client returns an error when it writes to a control client that
+  has ended. Until now SIGPIPE ended the whole program by default. (#84)
+- `Exec` with a program and no arguments starts it through `/usr/bin/env`, or
+  through `/bin/sh` when its name contains `=`, in every call that takes a
+  `Spawn.t`. A shell can write to the program's screen, as bash does with a
+  locale warning, and only a name with `=` still meets one. (#24)
+- Add the root `capabilities.json` manifest with the `program-argv` and
+  `program-owned` entries, both from tmux 3.7. `dune runtest` generates it
+  from the registry the program calls check and fails when the file differs;
+  `dune promote` accepts the new text. Other capability claims are not
+  recorded yet.
 - CI checks the Python support scripts and test drivers against Python 3.11
   and fails on type warnings. (#47)
 - The Python support scripts and test drivers are checked with ruff 0.17.8.

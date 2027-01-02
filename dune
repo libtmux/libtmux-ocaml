@@ -1,3 +1,14 @@
+(rule
+ (with-stdout-to
+  capabilities.json.generated
+  (run tools/capabilities_manifest.exe)))
+
+(rule
+ (alias runtest)
+ (package libtmux)
+ (action
+  (diff capabilities.json capabilities.json.generated)))
+
 (install
  (package libtmux)
  (section doc)

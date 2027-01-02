@@ -178,6 +178,15 @@ $ /usr/bin/time -p mise exec -- opam exec -- uv run \
     --check
 ```
 
+The root `capabilities.json` is generated from the registry in
+`lib/capabilities.ml`, which the gated calls read. `dune runtest` fails when the
+file differs from that registry; accept the generated text, never a hand edit:
+
+```console
+$ mise exec -- opam exec -- dune runtest; \
+  mise exec -- opam exec -- dune promote capabilities.json
+```
+
 Check the formatting, lint and types of the Python support scripts and outer
 test drivers on Python 3.11. The scripts project pins these tools and exempts
 only ty and ruff from its three-day release cooldown. [Script policy](SCRIPTS.md)

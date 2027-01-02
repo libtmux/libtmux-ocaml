@@ -41,7 +41,11 @@ Captures, reads and subscriptions share the client's payload budget and process
 slots. The [capacity guide](streaming.md#plan-shared-capacity) shows their combined
 reservations and how to leave headroom for service operations.
 
-Eio `Client.close` rejects new commands and subscriptions as soon as it starts.
+Eio `Client.close` rejects new commands and subscriptions as soon as it starts
+and withdraws the commands tmux was not yet sent. It then waits for `Program`
+calls that are starting or ending a program, however many there are. It gives up
+when none of them gets further, neither an exchange with tmux nor a call ending,
+for the longest grace of a call in progress and eight exchange timeouts.
 Concurrent closes wait for one shared teardown, and a later close keeps an
 earlier failure, so a closed client does not prove its resources were released.
 Check the client's `Cleanup` report for secondary failures.
@@ -89,6 +93,147 @@ error, original exception and backtrace without I/O.
   `Unreaped_child`; that does not prove the resource was released.
 
 The [recovery example](recovery.md) keeps its report outside connection lifetime.
+
+## Run a program to its exit
+
+`Program.start` in either backend runs an executable with literal arguments in a
+new detached window of a session you choose. tmux executes the program itself:
+no shell reads its name or an argument. A name without a slash is looked up in
+the `PATH` of `environment`, else of the session or the daemon. The pane is told
+to keep its exit before the program starts, so a program that exits at once is
+still observed. A program needs tmux 3.7 or newer: on an older daemon
+`Program.start` and `Program.with_` return `Error.Unsupported_version` and
+create nothing.
+
+A start that fails after tmux created the window removes the window. A failure
+that closes the client cannot, such as the unknown outcome of a failing hook of
+the daemon or of a reply without the new window's IDs, and the error does not
+name the window. What stays depends on the step that failed:
+
+- Until tmux is told to keep the pane's exit, the last step before the program
+  starts, the window closes by itself after eight exchange timeouts, rounded up
+  to a second. That needs a `sleep` the daemon can find and a `remain-on-exit`
+  that does not keep new windows.
+- Between that step and the start of the program, the window stays with a dead
+  pane.
+- Once the program has started, it runs on in its window. Its pane stays after
+  it ends.
+
+tmux can take longer than the client's exchange timeout, one second by default,
+to read a command with thousands of arguments, and a timeout closes the client.
+Connect with a longer `timeout` before you start such a program.
+
+- `Program.wait` follows the program's process and returns `Exited status` or
+  `Signaled signal`. A timeout leaves the program running. A child the program
+  left behind can hold the terminal open while it writes: `wait` then returns
+  the exit after a quarter of a second, and the screen can still change. tmux
+  reports a program it could not execute as an exit too: status 1 when arguments
+  were given, 127 for a missing program started alone, and 126 when a standalone
+  program is not executable. While a `pipe-pane`
+  command of another client still reads the pane's output, `wait` goes on until
+  that has all of it, at most until its timeout, and then returns the exit.
+- `Program.screen` reads the visible rows of the program's pane; after `wait`
+  that is the final screen. Standard output and standard error are merged and
+  rendered there: escape sequences are dropped, trailing spaces are trimmed on
+  each row, carriage returns overwrite in place, soft-wrapped lines become one
+  row per screen row, invalid UTF-8 bytes are replaced with U+FFFD in UTF-8
+  control mode, and whichever screen (normal or alternate) is active at the
+  pane's current window size is returned. Rows that scrolled away are not
+  included, and the end of the output can be missing when the program exits
+  right after writing it.
+- Inputs are bounded before a window is created: more than 4096 arguments, more
+  than 256 environment entries, an environment name or value over 65,536 bytes,
+  total environment data over 1 MiB or a command over 1 MiB return
+  `Error.Capacity`; invalid names or a NUL byte return `Error.Invalid_input`.
+- `Program.stop` sends TERM, then KILL after a grace period, returns how the
+  program ended and removes its pane. The session and its other windows stay.
+  Removing the pane cuts off what a `pipe-pane` command did not read within that
+  grace: call `wait` first, with the time the command needs.
+- `Program.with_` starts a program, runs a function on it and stops it on
+  every exit of that function. That needs the client: if it closed while the
+  function still ran, or a failed exchange closed it, the program runs on and
+  its pane stays.
+
+Cancelling the fiber of an Eio `start`, `stop` or `with_` ends the program and
+removes its pane before the cancellation is raised. A start whose window tmux
+was not yet asked for only ends. The cleanup needs no free command slot and goes
+ahead of the client's queue. For `start` and `stop` it takes at most fourteen
+exchange timeouts. For `with_` it is at most the program's grace period and
+sixteen exchange timeouts. Eight of them are for the daemon to remove the pane,
+and start again whenever the pane of another call goes.
+
+When the client's switch ends or another fiber closes it, the client stays open
+for that cleanup. A start still in progress at that moment ends its program too
+and returns `Error.Closed`. A close that reaches its limit goes on, and what it
+gave up on stays: the pane, and the program if it still ran. Two cancelled
+scopes that close each other's client reach that limit. A close by the function
+of `with_`, or by any fiber that function forked, does not wait for that call. A
+program that `start` returned runs on when the client closes.
+
+Another client can respawn the program's pane. The pane then belongs to the
+process that client started: `wait`, `screen`, `stop` and `with_` return
+`Error.Respawned`, and leave that process and its pane alone. A handle that
+found this once goes on saying so. `stop` and `with_` still end a program that
+outlived its terminal. An exit `wait` has returned stays known. tmux 3.8 hides
+some respawns once the new process has ended or closed its terminal;
+[Compatibility](compatibility.md) lists them.
+
+The [program example](../examples/native_program.ml) starts a shell with one
+literal argument, waits until its output is on the screen, lets it exit and
+prints the first screen row and the exit status:
+
+<!-- example: examples/native_program.ml#run -->
+
+```ocaml
+open Libtmux
+module Client = Libtmux_unix.Client
+module Program = Libtmux_unix.Program
+
+let fail error = failwith (Format.asprintf "%a" Error.pp error)
+let get = function Ok value -> value | Error error -> fail error
+
+(* The program prints its argument and exits with status 3 once it has read
+   one line. No shell reads the argument, so the space and the [$] arrive as
+   they are. *)
+let script = "printf 'got: %s\n' \"$1\"; read -r _; exit 3"
+let argument = "a b; $HOME"
+
+let run client session =
+  Program.with_ client ~session ~program:"/bin/sh"
+    [ "-c"; script; "sh"; argument ] (fun program ->
+      let target = Program.pane program in
+      let pane =
+        match
+          Snapshot.find_pane
+            (get (Client.capture client))
+            (Pane.Target.id target)
+        with
+        | Some pane -> pane
+        | None -> failwith "program pane is absent from the capture"
+      in
+      (* Output is on the screen before the program is told to exit. *)
+      let shown = "got: " ^ argument in
+      ignore (get (Client.wait_for_text client pane ~text:shown));
+      get (Client.send_keys client target [ Key.Enter ]);
+      let exit = get (Program.wait program) in
+      let screen = get (Program.screen program) in
+      (exit, List.hd (String.split_on_char '\n' screen.bytes)))
+```
+
+```console
+$ opam exec -- dune exec examples/native_program.exe -- tmux
+```
+
+```text
+screen: got: a b; $HOME
+exit status: 3
+```
+
+Drive an interactive program with `Client.send_text` and
+`Client.wait_for_text` on `Program.pane`, as the example does with
+`Client.send_keys`. [Compatibility](compatibility.md)
+records why older releases are refused and when the screen can miss the end of
+a program's output, which happens on every tmux release measured.
 
 ## Recover deliberately
 

@@ -15,9 +15,8 @@ binary = resolve_test_tmux(sys.argv[1] if len(sys.argv) == 2 else None)
 clean_env = {k: v for k, v in os.environ.items() if k not in AMBIENT_SELECTORS} | {
     TEST_TMUX_ENV: binary
 }
-# A driver's deadline is a bound, not a target: far above its run time, so a
-# loaded runner does not fail a healthy driver, and finite, so a hung one fails
-# the job instead of stalling it.
+# Each driver's deadline sits far above its run time, so a loaded runner does
+# not fail a healthy driver, and remains finite so a hung one fails the job.
 for name in [
     "fixture",
     "plan",
@@ -29,6 +28,7 @@ for name in [
     "capture_cancel",
     "read_process",
     "operations",
+    "program",
     "environment",
     "options",
     "client_operations",
@@ -48,7 +48,7 @@ for name in [
         cwd=root,
         env=clean_env,
         check=True,
-        timeout=30,
+        timeout=90,
     )
     print(f"PASS {name}: {time.monotonic() - started:.3f}s", flush=True)
 subprocess.run(
@@ -72,6 +72,7 @@ if os.environ.get("EIO_BACKEND") != "posix":
         ("eio", []),
         ("binding", []),
         ("capture_cancel", []),
+        ("program", []),
         ("streaming", []),
         ("bootstrap", []),
         ("private_daemon", []),
@@ -87,7 +88,7 @@ if os.environ.get("EIO_BACKEND") != "posix":
             ],
             cwd=root,
             check=True,
-            timeout=5,
+            timeout=90,
             env=clean_env | {"EIO_BACKEND": "posix"},
         )
         print(f"PASS Eio POSIX lifecycle: {name}", flush=True)

@@ -197,9 +197,13 @@ let spawn (value : Spawn.t) =
               bounded (count + 1) rest
         in
         bounded 0 args;
-        if args = [] then
+        (* tmux hands a single argument to a shell. env(1) prints nothing of its
+           own, where a shell can: bash warns of a locale it lacks. A name with
+           [=] would be a variable to env. *)
+        if args <> [] then program :: args
+        else if String.contains program '=' then
           [ "/bin/sh"; "-c"; "exec \"$@\""; "libtmux-exec"; program ]
-        else program :: args
+        else [ "/usr/bin/env"; "--"; program ]
   in
   (cwd @ environment [] 0 0 value.environment, arguments)
 
@@ -394,6 +398,7 @@ let create : type a. C.t -> a Command.view -> string * string list =
         @ optional "-n" format_text name )
   | _ -> assert false
 
+(* The caller closes the client for the error. *)
 let created c body =
   try
     let rows =
@@ -416,9 +421,87 @@ let created c body =
           }
     | _ -> fail (Error.Malformed_data "creation response shape")
   with Failure cause ->
-    Cleanup.protect
-      ~finally:(fun () -> C.close c)
-      (fun () ->
-        fail
-          (Error.Outcome_unknown
-             (Format.asprintf "creation response: %a" Error.pp cause)))
+    fail
+      (Error.Outcome_unknown
+         (Format.asprintf "creation response: %a" Error.pp cause))
+
+(* What a pane reports for its program. *)
+type program_report = {
+  state : Program.state;
+  (* The command tmux started it with, if the row carries it. *)
+  start_command : string option;
+  (* A pane without a terminal runs nothing. From 3.8a, [respawn-pane -E]
+     leaves one, and tmux reports no end for the program it took away. *)
+  emptied : bool;
+  (* A [pipe-pane] command reads the pane's output. The library opens none. *)
+  piped : bool;
+}
+
+let program_fields ~start_command =
+  [
+    "pane_dead";
+    "pane_dead_status";
+    "pane_dead_signal";
+    "pane_pid";
+    "pane_tty";
+    "pane_pipe";
+  ]
+  @ (if start_command then [ "pane_start_command" ] else [])
+  @ [ "pane_id" ]
+
+(* [display-message] still answers when it cannot find its target, with every
+   field empty, so the reply names the pane it describes. It does so last: from
+   3.7 tmux stops expanding a format after 100 ms, which can empty the field it
+   is in and drops the rest, so a row that names its pane is whole.
+
+   tmux fills the status or the signal when it collects the program, and marks
+   the pane dead when its terminal closes. The two happen in either order, so
+   only both together mean the program and its output are finished. *)
+let program_report ~pane fields =
+  let malformed what = fail (Error.Malformed_data ("invalid pane " ^ what)) in
+  let decimal text =
+    if text <> "" && String.for_all (fun c -> c >= '0' && c <= '9') text then
+      int_of_string_opt text
+    else None
+  in
+  let number what text =
+    match decimal text with Some value -> value | None -> malformed what
+  in
+  let process = function
+    | "" | "0" -> None
+    | text -> Some (number "process ID" text)
+  in
+  let state dead status signal pid id =
+    match dead with
+    | ("0" | "1") when id = pane -> (
+        let pid = process pid in
+        let ended exit = Program.Ended { exit; pid; closed = dead = "1" } in
+        match (status, signal) with
+        | "", "" -> Program.Running { pid }
+        | status, "" -> ended (Exited (number "exit status" status))
+        | "", signal ->
+            ended
+              (Signaled
+                 (match decimal signal with
+                 | Some number -> Number number
+                 | None -> Name signal))
+        | _ -> malformed "exit state")
+    | dead when id <> pane && (dead = "" || id <> "") ->
+        fail (Error.No_such_entity { kind = "pane"; id = pane })
+    | _ -> malformed "exit state"
+  in
+  match fields with
+  | dead :: status :: signal :: pid :: tty :: pipe :: rest ->
+      let start_command, id =
+        match rest with
+        | [ id ] -> (None, id)
+        | [ start_command; id ] -> (Some start_command, id)
+        | _ -> malformed "exit state"
+      in
+      {
+        state = state dead status signal pid id;
+        start_command;
+        emptied = tty = "";
+        piped = pipe = "1";
+      }
+  | _ -> malformed "exit state"
