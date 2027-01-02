@@ -15,6 +15,9 @@ standin = build / "tmux_standin.exe"
 example = build.parent / "examples/native_program.exe"
 # The first release that runs a program, and the newest one before it.
 SINCE = (3, 7, "")
+# The first release where run-shell in a hook prints to the control client
+# (and 3.5 through 3.7c can crash if the client exits before it prints).
+HOOK_PRINTS_TO_CLIENT = (3, 5, "")
 # The first release that reports no process once a pane's terminal is closed.
 HIDES_CLOSED = (3, 8, "")
 # The first release that reports no end for a program taken out of its pane.
@@ -347,11 +350,23 @@ def printed(fixture: TmuxFixture, backend: str) -> list[str]:
     return lines + shared(fixture, backend, "printed", lines, hooks=quiet)
 
 
-def outlived(fixture: TmuxFixture, backend: str, *, cut: bool = False) -> None:
+def outlived(
+    fixture: TmuxFixture,
+    backend: str,
+    *,
+    cut: bool = False,
+    prints_to_client: bool = True,
+) -> None:
     """Fail while a hook runs that prints later, and leave the daemon running."""
     # The hook of the last command of an exchange, or of a cut creation reply.
     hook = "after-new-window" if cut else MARKER_HOOK
-    message = b"truncated metadata row" if cut else b"outcome unknown: saved"
+    message = (
+        b"truncated metadata row"
+        if cut
+        else b"outcome unknown: saved"
+        if prints_to_client
+        else b"deadline exceeded"
+    )
     environment = dict(fixture.environment)
     if cut:
         environment["LIBTMUX_STANDIN_TMUX"] = fixture.binary
@@ -459,7 +474,11 @@ for binary in test_tmux_binaries():
         for backend in ["unix", "eio"]:
             with TmuxFixture(binary) as fixture:
                 assert listed(fixture) == UNTOUCHED
-                outlived(fixture, backend)
+                outlived(
+                    fixture,
+                    backend,
+                    prints_to_client=number >= HOOK_PRINTS_TO_CLIENT,
+                )
                 outcome = "owned programs"
                 if supported:
                     ran(fixture, backend)
