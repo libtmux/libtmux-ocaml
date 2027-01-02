@@ -133,8 +133,16 @@ Connect with a longer `timeout` before you start such a program.
   that has all of it, at most until its timeout, and then returns the exit.
 - `Program.screen` reads the visible rows of the program's pane; after `wait`
   that is the final screen. Standard output and standard error are merged and
-  rendered there, and rows that scrolled away are not included. The end of the
-  output can be missing when the program exits right after writing it.
+  rendered there: escape sequences are dropped, trailing spaces are trimmed on
+  each row, carriage returns overwrite in place, soft-wrapped lines become one
+  row per screen row, invalid UTF-8 bytes are replaced with U+FFFD in UTF-8
+  control mode, and whichever screen (normal or alternate) is active at the
+  pane's current window size is returned. Rows that scrolled away are not
+  included, and the end of the output can be missing when the program exits
+  right after writing it.
+- Inputs are bounded before a window is created: more than 4096 arguments, more
+  than 256 environment entries or a command over 1 MiB return `Error.Capacity`;
+  invalid names or a NUL byte return `Error.Invalid_input`.
 - `Program.stop` sends TERM, then KILL after a grace period, returns how the
   program ended and removes its pane. The session and its other windows stay.
   Removing the pane cuts off what a `pipe-pane` command did not read within that

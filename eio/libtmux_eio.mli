@@ -654,6 +654,15 @@ end
     those of the process tmux started: a program that leaves a child behind is
     finished when that first process is.
 
+    {[
+    let open Libtmux_eio in
+    Program.with_ client ~session ~program:"/bin/sh" [ "-c"; "echo hi; exit 3" ]
+      (fun p ->
+        let exit = Program.wait p in
+        let screen = Program.screen p in
+        (exit, screen))
+    ]}
+
     Another client can respawn the program's pane, and the pane then belongs to
     the process it started. {!Program.wait}, {!Program.screen}, {!Program.stop}
     and {!Program.with_} return {!Libtmux.Error.Respawned}: they do not report
@@ -768,10 +777,14 @@ module Program : sig
     (Libtmux.Captured_text.t, Libtmux.Error.t) result
   (** Read the visible rows of the program's pane as {!Client.capture_text}
       does: after {!wait}, the final screen, which can lack the end of the
-      program's output as the module description says. Rows that scrolled off
-      the screen are not included, and the rows are bounded as that function's
-      are. After {!stop} the pane is gone and the result is
-      {!Libtmux.Error.Closed}. *)
+      program's output as the module description says. tmux drops escape
+      sequences, trims trailing spaces on each row, applies carriage returns,
+      splits soft-wrapped lines into one row per screen row, replaces invalid
+      UTF-8 bytes with U+FFFD in UTF-8 control mode, and captures whichever
+      screen (normal or alternate) is active at the pane's current window size.
+      Rows that scrolled off the screen are not included, and the rows are
+      bounded as that function's are. After {!stop} the pane is gone and the
+      result is {!Libtmux.Error.Closed}. *)
 
   val stop : ?grace:float -> t -> (Libtmux.Program.exit, Libtmux.Error.t) result
   (** End the program if it still runs, then remove its pane. A running program
