@@ -94,9 +94,11 @@ let groups () =
   assert (
     get (P.Group.accept state (frame ~flags:0 3L true "owned-marker\n")) = None);
   ignore (get (P.Group.accept state (frame ~flags:0 4L false "hook error\n")));
-  let receipt =
-    Option.get (get (P.Group.accept state (frame 3L true "owned-marker\n")))
-  in
+  Alcotest.(check bool)
+    "hooks of the marker can still run" true
+    (get (P.Group.accept state (frame 3L true "owned-marker\n")) = None);
+  ignore (get (P.Group.accept state (frame ~flags:0 5L true "marker hook\n")));
+  let receipt = Option.get (get (P.Group.accept state (frame 4L true ""))) in
   Alcotest.(check bool)
     "failed group retains skipped tail" true
     (Iarray.to_list receipt.replies
@@ -108,9 +110,13 @@ let groups () =
   Alcotest.(check (list string))
     "callback diagnostic retained" [ "late callback error" ] receipt.diagnostics;
   Alcotest.(check int)
-    "hook frames retained separately" 2
+    "hook frames retained separately" 3
     (Iarray.length receipt.callbacks);
-  reject (P.Group.accept state (frame 4L true "late\n"));
+  reject (P.Group.accept state (frame 6L true "late\n"));
+  let marked = P.Group.create ~count:1 ~marker:"done" in
+  ignore (get (P.Group.accept marked (frame 1L true "first\n")));
+  ignore (get (P.Group.accept marked (frame 2L true "done\n")));
+  reject (P.Group.accept marked (frame 3L true "done\n"));
   reject
     (P.Group.accept
        (P.Group.create ~count:1 ~marker:"done")

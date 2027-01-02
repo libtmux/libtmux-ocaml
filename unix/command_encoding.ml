@@ -398,6 +398,7 @@ let create : type a. C.t -> a Command.view -> string * string list =
         @ optional "-n" format_text name )
   | _ -> assert false
 
+(* The caller closes the client for the error. *)
 let created c body =
   try
     let rows =
@@ -420,12 +421,9 @@ let created c body =
           }
     | _ -> fail (Error.Malformed_data "creation response shape")
   with Failure cause ->
-    Cleanup.protect
-      ~finally:(fun () -> C.close c)
-      (fun () ->
-        fail
-          (Error.Outcome_unknown
-             (Format.asprintf "creation response: %a" Error.pp cause)))
+    fail
+      (Error.Outcome_unknown
+         (Format.asprintf "creation response: %a" Error.pp cause))
 
 (* What a pane reports for its program. *)
 type program_report = {

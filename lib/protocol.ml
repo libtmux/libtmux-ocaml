@@ -444,6 +444,8 @@ module Group = struct
     mutable received : int;
     mutable failed : bool;
     mutable diagnostics : string list;
+    (* The marker came; its own hooks can still run. *)
+    mutable marked : bool;
     mutable completed : bool;
     mutable bytes : int;
     mutable diagnostic_count : int;
@@ -461,6 +463,7 @@ module Group = struct
       received = 0;
       failed = false;
       diagnostics = [];
+      marked = false;
       completed = false;
       bytes = 0;
       diagnostic_count = 0;
@@ -495,11 +498,9 @@ module Group = struct
             None
         | Frame frame when frame.guard.flags <> 1 ->
             malformed "unknown command frame flags"
-        | Frame frame when frame.ok && frame.body = state.marker ^ "\n" ->
-            if
-              state.received = 0
-              || ((not state.failed) && state.received <> state.count)
-            then malformed "group completed with missing replies";
+        | Frame frame when state.marked ->
+            if (not frame.ok) || frame.body <> "" then
+              malformed "unexpected reply after the group marker";
             state.completed <- true;
             let replies =
               List.rev state.replies
@@ -511,6 +512,13 @@ module Group = struct
                 callbacks = Iarray.of_list (List.rev state.callbacks);
                 diagnostics = List.rev state.diagnostics;
               }
+        | Frame frame when frame.ok && frame.body = state.marker ^ "\n" ->
+            if
+              state.received = 0
+              || ((not state.failed) && state.received <> state.count)
+            then malformed "group completed with missing replies";
+            state.marked <- true;
+            None
         | Frame frame ->
             if state.failed || state.received >= state.count then
               malformed "unexpected extra command frame";

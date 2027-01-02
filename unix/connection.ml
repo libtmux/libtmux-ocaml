@@ -138,7 +138,13 @@ let first_frame lane ~deadline =
     fail (Error.Malformed_data "unexpected attach output")
 
 (* Run the commands as one list. tmux turns to no other client between them,
-   unless a hook waits there, and skips the rest once one fails. *)
+   unless a hook waits there, and skips the rest once one fails.
+
+   A marker shows that the list is over, and the reply to [start-server] that
+   the hooks of the marker are: it does nothing and has no hooks of its own. The
+   caller may close the client as soon as this returns, and tmux 3.5 through
+   3.7c crash when a hook then prints for it. An error in [replied] is raised as
+   late for the same reason. *)
 let group lane ~pidfd ~deadline ?(acknowledged = fun () -> ())
     ?(replied = fun _ -> ()) ?(notification = fun _ -> ()) commands =
   let marker = "libtmux-ocaml-" ^ Linux.nonce () in
@@ -148,21 +154,30 @@ let group lane ~pidfd ~deadline ?(acknowledged = fun () -> ())
          (fun (name, arguments) -> protocol (P.Command.render name arguments))
          commands)
   in
-  let ending = protocol (P.Command.render "display-message" [ "-p"; marker ]) in
+  let ending =
+    protocol (P.Command.render "display-message" [ "-p"; marker ])
+    ^ "\n"
+    ^ protocol (P.Command.render "start-server" [])
+  in
   let group = P.Group.create ~marker ~count:(List.length commands) in
   Runtime_io.write lane.io lane.process ~pidfd ~deadline
     (line ^ "\n" ^ ending ^ "\n");
+  let refused = ref None in
   let rec receive () =
     let item = event lane ~pidfd ~deadline in
     (match item with
     | P.Notification text -> notification text
-    | P.Frame frame when group.received = 0 && frame.guard.flags = 1 ->
-        if frame.ok then replied frame.body;
-        acknowledged ()
+    | P.Frame frame when group.received = 0 && frame.guard.flags = 1 -> (
+        match if frame.ok then replied frame.body with
+        | () -> acknowledged ()
+        | exception exn -> refused := Some (exn, Printexc.get_raw_backtrace ()))
     | _ -> ());
     match protocol (P.Group.accept group item) with
     | None -> receive ()
     | Some receipt ->
+        Option.iter
+          (fun (exn, bt) -> Printexc.raise_with_backtrace exn bt)
+          !refused;
         Iarray.iter
           (fun (frame : P.frame) ->
             if (not frame.ok) || frame.body <> "" then

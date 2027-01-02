@@ -213,8 +213,11 @@ leaves while `run-shell` in a hook of its last command still runs and then
 prints. tmux 3.8
 [checks for a client that is gone](https://github.com/tmux/tmux/blob/3.8/control.c#L506-L513).
 `Program` has the daemon remove a pane from a client of its own, so an
-`after-kill-pane` hook cannot do this. Hooks of other commands still can, when
-the client closes or an exchange times out before the hook ends.
+`after-kill-pane` hook cannot do this. Command groups also wait for a trailing
+`start-server` reply after their `display-message` marker and defer errors from
+a creation reply, so a marker or creation hook finishes before the client
+closes. Hooks of any command can still trigger this crash when a caller's own
+deadline, cancellation, or client close stops the client before the hook ends.
 
 The I/O packages require Linux pidfds, the same PID namespace as the daemon,
 and shared local scratch storage. A socket pathname does not prove those
