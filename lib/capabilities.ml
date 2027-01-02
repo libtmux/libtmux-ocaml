@@ -36,7 +36,9 @@ let program_argv =
     name = "Literal program arguments";
     summary =
       "Start a program in a pane from an executable and literal arguments that \
-       no shell reads.";
+       no shell reads. Covers Program.start and Program.with_; Spawn.Exec \
+       already carries literal arguments on existing Client creation calls \
+       from tmux 3.3a.";
     since = program_since;
     handling = Refuse;
     error = refusal;

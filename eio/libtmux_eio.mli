@@ -656,11 +656,11 @@ end
 
     {[
     let open Libtmux_eio in
-    Program.with_ client ~session ~program:"/bin/sh" [ "-c"; "echo hi; exit 3" ]
+    Program.with_ client ~session ~program:"/bin/sh" [ "-c"; "exit 3" ]
       (fun p ->
-        let exit = Program.wait p in
-        let screen = Program.screen p in
-        (exit, screen))
+        match Program.wait p with
+        | Ok exit -> exit
+        | Error error -> failwith (Format.asprintf "%a" Libtmux.Error.pp error))
     ]}
 
     Another client can respawn the program's pane, and the pane then belongs to
@@ -673,7 +673,10 @@ end
     with the program's own command, as [respawn-pane] without a command does, or
     when that command is over 16 KiB. A pane that [respawn-pane -E] emptied is
     taken for the program's too. The exit is then the hangup that ended the
-    program, but the screen can show another client's text.
+    program, but the screen can show another client's text. On tmux 3.8, if a
+    replacement starts between the pre-removal state check and the daemon's
+    removal job and already ended with an empty [pane_pid], the removal guard
+    evaluates to [0] and removes that replacement pane.
 
     Cancelling {!Program.start}, {!Program.stop} or {!Program.with_} ends the
     program and removes its pane before the cancellation is raised. A

@@ -119,10 +119,11 @@ two reasons, and this library works around neither:
   ([`window_pane_destroy_ready`](https://github.com/tmux/tmux/blob/3.6b/window.c#L370-L384));
   from 3.7 it
   [looks on every pane](https://github.com/tmux/tmux/blob/3.7/window.c#L372-L384).
-  The table counts how often a program that prints the numbers 1 to 5000 and
-  exits with status 7 lost the end in 200 runs, each started and read with the
-  commands `Program` sends, on one loaded Linux machine. The counts move with
-  the load; the status was 7 in every run
+  The table records local measurements of how often a program that prints the
+  numbers 1 to 5000 and exits with status 7 lost the end in 200 runs, each
+  started and read with the commands `Program` sends, on one loaded Linux
+  machine. No reproducer script is checked into the repository; the counts move
+  with load, and the status was 7 in every run
   ([libtmux/central issue 35](https://github.com/libtmux/central/issues/35)).
 
   | tmux | 3.3a | 3.4 | 3.5a | 3.6 | 3.6b | 3.7 | 3.7c | 3.8 |
@@ -142,12 +143,12 @@ program
 and closes the terminal unless it then sees bytes pending. Why written bytes
 are not yet pending when tmux looks is not established.
 
-It is a race, measured on one loaded Linux machine against private servers. A
-program that printed one short line and exited lost it in none of 120 runs on
-3.7, 1 of 300 on 3.7c and 2 of 620 on 3.8. The end of a 23 KB burst was
-missing in 3 of 100 runs on 3.7, 2 of 100 on 3.7c and 5 of 300 on 3.8. A pipe
-opened on the pane before the program started still lost the end in 1 of 100
-runs on 3.7c.
+It is a race, from local measurements on one loaded Linux machine against
+private servers with no checked-in reproducer script. A program that printed one
+short line and exited lost it in none of 120 runs on 3.7, 1 of 300 on 3.7c and 2
+of 620 on 3.8. The end of a 23 KB burst was missing in 3 of 100 runs on 3.7, 2
+of 100 on 3.7c and 5 of 300 on 3.8. A pipe opened on the pane before the program
+started still lost the end in 1 of 100 runs on 3.7c.
 
 `Program.screen` therefore returns the rows tmux rendered and does not promise
 the end of the output. A program whose last output matters stays until that
@@ -219,8 +220,14 @@ a creation reply, so a marker or creation hook finishes before the client
 closes. Hooks of any command can still trigger this crash when a caller's own
 deadline, cancellation, or client close stops the client before the hook ends.
 
-The I/O packages require Linux pidfds, the same PID namespace as the daemon,
-and shared local scratch storage. A socket pathname does not prove those
+The `program-argv` entry stays at `3.7` and covers `Program.start` and
+`Program.with_` (see draft [libtmux/central issue 32](https://github.com/libtmux/central/issues/32));
+`Spawn.Exec` carries literal arguments on existing `Client` creation calls
+from tmux 3.3a onward.
+
+The I/O packages require Linux 5.3 or newer for pidfds (`pidfd_open` arrived in
+5.3 and `pidfd_send_signal` in 5.1), the same PID namespace as the daemon, and
+shared local scratch storage. A socket pathname does not prove those
 conditions. Each connection has its own generation; a replacement daemon never
 inherits old targets. Closing a client releases its own processes and leaves
 the daemon running.

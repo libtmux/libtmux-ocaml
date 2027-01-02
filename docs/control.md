@@ -128,7 +128,8 @@ Connect with a longer `timeout` before you start such a program.
   left behind can hold the terminal open while it writes: `wait` then returns
   the exit after a quarter of a second, and the screen can still change. tmux
   reports a program it could not execute as an exit too: status 1 when arguments
-  were given, and 127 for a missing program started alone. While a `pipe-pane`
+  were given, 127 for a missing program started alone, and 126 when a standalone
+  program is not executable. While a `pipe-pane`
   command of another client still reads the pane's output, `wait` goes on until
   that has all of it, at most until its timeout, and then returns the exit.
 - `Program.screen` reads the visible rows of the program's pane; after `wait`
@@ -141,8 +142,9 @@ Connect with a longer `timeout` before you start such a program.
   included, and the end of the output can be missing when the program exits
   right after writing it.
 - Inputs are bounded before a window is created: more than 4096 arguments, more
-  than 256 environment entries or a command over 1 MiB return `Error.Capacity`;
-  invalid names or a NUL byte return `Error.Invalid_input`.
+  than 256 environment entries, an environment name or value over 65,536 bytes,
+  total environment data over 1 MiB or a command over 1 MiB return
+  `Error.Capacity`; invalid names or a NUL byte return `Error.Invalid_input`.
 - `Program.stop` sends TERM, then KILL after a grace period, returns how the
   program ended and removes its pane. The session and its other windows stay.
   Removing the pane cuts off what a `pipe-pane` command did not read within that
@@ -201,8 +203,13 @@ let run client session =
     [ "-c"; script; "sh"; argument ] (fun program ->
       let target = Program.pane program in
       let pane =
-        Snapshot.find_pane (get (Client.capture client)) (Pane.Target.id target)
-        |> Option.get
+        match
+          Snapshot.find_pane
+            (get (Client.capture client))
+            (Pane.Target.id target)
+        with
+        | Some pane -> pane
+        | None -> failwith "program pane is absent from the capture"
       in
       (* Output is on the screen before the program is told to exit. *)
       let shown = "got: " ^ argument in

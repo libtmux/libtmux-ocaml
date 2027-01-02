@@ -17,8 +17,13 @@ let run client session =
     [ "-c"; script; "sh"; argument ] (fun program ->
       let target = Program.pane program in
       let pane =
-        Snapshot.find_pane (get (Client.capture client)) (Pane.Target.id target)
-        |> Option.get
+        match
+          Snapshot.find_pane
+            (get (Client.capture client))
+            (Pane.Target.id target)
+        with
+        | Some pane -> pane
+        | None -> failwith "program pane is absent from the capture"
       in
       (* Output is on the screen before the program is told to exit. *)
       let shown = "got: " ^ argument in
